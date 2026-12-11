@@ -186,9 +186,34 @@ struct RecapTabView: View {
 
     // MARK: Where the match was won
 
+    /// Opponents who didn't finish the round sort last, whatever the
+    /// pairwise margin over the holes both played — an unfinished
+    /// card can't win the match, so it shouldn't lead the section
+    /// (El Dorado, Dec 8: Corn's 15-hole card led with "finished 5
+    /// ahead" while HonMond won the round). Stable within each group:
+    /// the server's nearest-finish order is kept.
+    private var orderedSwings: [RecapSwing] {
+        payload.swings.sorted {
+            opponentIncomplete($0) == false && opponentIncomplete($1)
+        }
+    }
+
+    /// The opponent's card is short of the round's hole count. The
+    /// detail payload is the authority; the compared-holes count is
+    /// the fallback when the names don't line up.
+    private func opponentIncomplete(_ swing: RecapSwing) -> Bool {
+        guard detail.holes > 0 else { return false }
+        if let player = detail.players.first(where: {
+            $0.displayName.caseInsensitiveCompare(swing.opponentName) == .orderedSame
+        }) {
+            return player.scoresByHole.count < detail.holes
+        }
+        return swing.comparedHoles < detail.holes
+    }
+
     @ViewBuilder
     private var swingsSection: some View {
-        let swings = payload.swings
+        let swings = orderedSwings
         if !swings.isEmpty {
             section("WHERE THE MATCH WAS WON") {
                 if swings.count > 1 {
@@ -285,7 +310,8 @@ struct RecapTabView: View {
     }
 
     private var currentSwing: RecapSwing? {
-        payload.swings.indices.contains(swingIndex) ? payload.swings[swingIndex] : nil
+        let swings = orderedSwings
+        return swings.indices.contains(swingIndex) ? swings[swingIndex] : nil
     }
 
     private func firstName(_ name: String) -> String {
@@ -294,15 +320,20 @@ struct RecapTabView: View {
 
     private func marginText(_ swing: RecapSwing) -> String {
         let across = " across \(swing.comparedHoles) holes"
+        // An unfinished card's margin only covers the holes both
+        // played — say so, or "finished ahead" reads as a result.
+        let note = opponentIncomplete(swing)
+            ? " \(swing.opponentName) didn't finish the round."
+            : ""
         let seat = firstName(recap.seat.displayName)
         if isOwnSeat {
-            if swing.total > 0 { return "You finished \(swing.total) ahead of \(swing.opponentName)\(across)." }
-            if swing.total < 0 { return "\(swing.opponentName) finished \(-swing.total) ahead of you\(across)." }
-            return "All square with \(swing.opponentName)\(across)."
+            if swing.total > 0 { return "You finished \(swing.total) ahead of \(swing.opponentName)\(across).\(note)" }
+            if swing.total < 0 { return "\(swing.opponentName) finished \(-swing.total) ahead of you\(across).\(note)" }
+            return "All square with \(swing.opponentName)\(across).\(note)"
         }
-        if swing.total > 0 { return "\(seat) finished \(swing.total) ahead of \(swing.opponentName)\(across)." }
-        if swing.total < 0 { return "\(swing.opponentName) finished \(-swing.total) ahead of \(seat)\(across)." }
-        return "\(seat) and \(swing.opponentName) finished all square\(across)."
+        if swing.total > 0 { return "\(seat) finished \(swing.total) ahead of \(swing.opponentName)\(across).\(note)" }
+        if swing.total < 0 { return "\(swing.opponentName) finished \(-swing.total) ahead of \(seat)\(across).\(note)" }
+        return "\(seat) and \(swing.opponentName) finished all square\(across).\(note)"
     }
 
     // MARK: The round

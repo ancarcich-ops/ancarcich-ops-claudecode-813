@@ -18,6 +18,21 @@ but "X won by N" omits the seat. Always name both sides:
 
 ## 2. Player choice — don't lead with a non-winner
 
+### 0. Only finishers are eligible (El Dorado, Dec 8)
+
+A player who didn't complete the round's holes can never be the
+story subject, whatever run they made against the seat. El Dorado
+Park (`cmxf3kdxm0001r8yz0qq2sxjj`, Goldy's seat): the story said
+**"Corn won by 5 — they picked up 8 over holes 7–11"**, but Corn
+played only 15 of 18 holes (+17 thru 15) while HonMond won the
+round at +15 and beat Goldy by 10 over all 18. The picker chose
+Corn on biggest-run-against-the-seat. Filter candidates to players
+who scored every hole of the round before applying the order below;
+if nobody ahead of the seat finished, fall through to the seat's own
+story. The pairwise swing rows are fine as-is — across the holes
+both played Corn really was 5 ahead of Goldy — the app now labels
+those "didn't finish the round" and sorts unfinished opponents last.
+
 For Seuss.md's seat the generator picked Parian (8 ahead of you, biggest run: 6
 strokes over holes 15→2) when T-Bone was BOTH the round winner (+15 vs Parian's
 +18) AND ahead of the seat by more (11). At minimum, when the round winner also
@@ -37,4 +52,7 @@ the stretch detail, not the subject.
 `GET /api/mobile/matches/cmwp7wobb0001129vq0glnnue/recap` (Quivira, Seuss.md's
 seat) must come back with T-Bone as the story subject per the order above, and
 copy of the form "T-Bone beat you by 11 …". Also check a seat that won their
-round (story unchanged) and a seat the winner finished behind.
+round (story unchanged) and a seat the winner finished behind. El Dorado
+(`cmxf3kdxm0001r8yz0qq2sxjj`, Goldy's seat) must come back with
+HonMond as the story subject ("HonMond beat you by 10 …"), never
+Corn — Corn's card stops at hole 15.
