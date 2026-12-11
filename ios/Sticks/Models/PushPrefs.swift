@@ -7,12 +7,15 @@
 //  what actually gates fanout, so a failed mirror is retried on the
 //  next change or launch.
 //
-//  Slice 93: the category set is now DYNAMIC. The server returns seven
-//  bare bool keys (tournaments and reactions joined the original five)
-//  and may add more, so prefs decode every bool key they see — known
-//  keys default ON when missing, unknown keys are preserved verbatim —
-//  and encode back flattened, which is byte-compatible with the old
-//  saved shape and the POST body.
+//  Slice 93: the category set is now DYNAMIC. The server returns eight
+//  bare bool keys (tournaments and reactions joined the original five;
+//  addedToRound — "someone seated you in a round", distinct from the
+//  ambient roundStarts — joined most recently) and may add more, so
+//  prefs decode every bool key they see — known keys default ON when
+//  missing, unknown keys are preserved verbatim — and encode back
+//  flattened, which is byte-compatible with the old saved shape and
+//  the POST body. A missing addedToRound (older server, older saved
+//  prefs) therefore means ON, matching the server default.
 //
 
 import Foundation
@@ -26,6 +29,7 @@ nonisolated struct PushPrefs: Codable, Equatable {
     /// renders (humanized) so a toggle always exists for every key.
     static let categories: [(key: String, label: String, caption: String)] = [
         ("roundStarts", "ROUND STARTS", "When someone you follow or share a group with tees off."),
+        ("addedToRound", "ADDED TO A ROUND", "When someone puts you in a round they set up."),
         ("birdiesAndBetter", "BIRDIES & BETTER", "Birdies, eagles, and aces as they land."),
         ("frontNineScores", "FRONT 9 SCORES", "When a player makes the turn."),
         ("finalScores", "FINAL SCORES", "Full-round results when a round wraps."),

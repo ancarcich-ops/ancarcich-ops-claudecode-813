@@ -15,6 +15,10 @@
 //  { aps: {...}, type: "round_start" | "score_highlight" | "front_nine"
 //    | "round_final" | "follow_request" | "follow_accept",
 //    matchId?: string, userId?: string }
+//  Newer sends (addedToRound) put routing at the payload root next to
+//  aps: { kind: "addedToRound", matchId: ... } — `kind` is read as a
+//  type alias and matchId routes the tap to the round, same as a
+//  roundStarts alert.
 //
 
 import Foundation
@@ -35,6 +39,9 @@ enum PushDeepLink: Equatable {
 /// nonisolated context before hopping to the main actor.
 nonisolated struct PushPayload: Sendable {
     let type: String?
+    /// Root-level `kind` (e.g. "addedToRound"), when the send uses it
+    /// instead of `type`.
+    let kind: String?
     let matchId: String?
     /// Slice 93: which reaction target the push points at — read from
     /// the payload root or the nested "data" object, whichever carries
@@ -48,7 +55,8 @@ nonisolated struct PushPayload: Sendable {
             let value = (userInfo[key] as? String) ?? (nested?[key] as? String)
             return (value?.isEmpty == false) ? value : nil
         }
-        type = field("type")
+        kind = field("kind")
+        type = field("type") ?? kind
         matchId = field("matchId")
         targetKey = field("targetKey")
     }
@@ -260,6 +268,9 @@ final class PushNotificationService {
     }
 
     private static func deepLink(for payload: PushPayload) -> PushDeepLink? {
+        // Any round push — roundStarts, scores, reactions, and the
+        // addedToRound ("you're in a round") alert — lands on the
+        // round itself; no separate destination exists.
         if let matchId = payload.matchId {
             return .match(id: matchId, targetKey: payload.targetKey)
         }

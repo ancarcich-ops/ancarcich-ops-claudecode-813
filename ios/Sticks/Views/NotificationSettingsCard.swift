@@ -4,9 +4,10 @@
 //
 //  Slice 71: the Settings tab's NOTIFICATIONS section. Shows the
 //  system permission state (enable button / "off in iOS Settings"
-//  escape hatch) and the five per-category toggles, mirrored to the
-//  server so fanout respects them. Styling matches SettingsView's
-//  panel cards.
+//  escape hatch) and the per-category toggles (PushPrefs.categories,
+//  in display order — ADDED TO A ROUND sits directly under ROUND
+//  STARTS), mirrored to the server so fanout respects them. Styling
+//  matches SettingsView's panel cards.
 //
 
 import SwiftUI
