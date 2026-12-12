@@ -266,7 +266,7 @@ enum TutorialTours {
         TutorialStep(
             target: TutorialAnchor.createImport,
             title: "Already played?",
-            body: "Snap a photo of the scorecard — 18Birdies, Arccos or paper — and Sticks reads the scores into a finished round.",
+            body: "Snap a photo of the scorecard — 18Birdies, Arccos, another app or paper — and Sticks reads the scores into a finished round.",
             icon: "text.viewfinder",
             scrolls: true
         ),

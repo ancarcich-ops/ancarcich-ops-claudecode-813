@@ -343,7 +343,7 @@ struct CreateMatchView: View {
                     Text("Already played?")
                         .font(SticksFont.sans(14.5, weight: .bold))
                         .foregroundStyle(Color.sticksInk)
-                    Text("Import a scorecard screenshot from 18Birdies, Arccos or a paper card.")
+                    Text("Import a scorecard screenshot from 18Birdies, Arccos, another app, or a paper scorecard.")
                         .font(SticksFont.sans(12.5))
                         .foregroundStyle(Color.sticksMuted)
                         .multilineTextAlignment(.leading)

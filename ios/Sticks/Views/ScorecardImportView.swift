@@ -96,7 +96,7 @@ struct ScorecardImportView: View {
                         .kerning(-0.7)
                         .foregroundStyle(Color.sticksInk)
 
-                    Text("Played with 18Birdies, Arccos or a paper card? Pick a screenshot of the scorecard and Sticks reads the scores for you.")
+                    Text("Played with 18Birdies, Arccos, another app, or a paper scorecard? Pick a screenshot of the scorecard and Sticks reads the scores for you.")
                         .font(SticksFont.sans(14.5))
                         .foregroundStyle(Color.sticksMuted)
                         .fixedSize(horizontal: false, vertical: true)
