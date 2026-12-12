@@ -238,6 +238,20 @@ final class ScorecardImportViewModel {
                     do {
                         let response = try await APIClient.shared.importScorecard(jpegData: jpeg, token: token)
                         return (index, .success(response))
+                    } catch let error as APIError where Self.isFastGatewayFailure(error) {
+                        // The gateway fell over quickly (upstream 5xx): one
+                        // silent retry is cheap and often works. A timeout
+                        // already cost the golfer ~40 s, so it gets a button
+                        // instead (see failure(for:)).
+                        #if DEBUG
+                        print("import_auto_retry status=\(error.statusCode) body=\(error.rawBody ?? "-")")
+                        #endif
+                        do {
+                            let response = try await APIClient.shared.importScorecard(jpegData: jpeg, token: token)
+                            return (index, .success(response))
+                        } catch {
+                            return (index, .failure(error))
+                        }
                     } catch {
                         return (index, .failure(error))
                     }
@@ -287,9 +301,14 @@ final class ScorecardImportViewModel {
             return ImportFailure(kind: .unavailable, message: message)
         }
         if let transient = errors.first(where: { $0.statusCode == -1 || $0.statusCode == 502 || $0.statusCode == 504 || $0.reason == "gateway_error" }) {
-            let message = transient.statusCode == -1
-                ? transient.message
-                : "The reader didn't answer that time. The same photo often works on a second try."
+            let message: String
+            if transient.statusCode == -1 {
+                message = transient.message
+            } else if gatewayDetails(transient).timedOut {
+                message = "The reader ran out of time on that photo. Cropping tighter to the card often helps."
+            } else {
+                message = "The reader didn't answer that time. The same photo often works on a second try."
+            }
             return ImportFailure(kind: .retryable, message: message)
         }
         if errors.isEmpty, sawOtherError {
@@ -299,6 +318,30 @@ final class ScorecardImportViewModel {
             return ImportFailure(kind: .unreadable, message: unreadable.message)
         }
         return ImportFailure(kind: .other, message: errors.first?.message ?? "Couldn't read that scorecard.")
+    }
+
+    /// Reads `detail` and `upstream` from a 502 body (server #707).
+    /// Lenient on shape: `upstream` counts when present and non-null,
+    /// whatever its type. Without either field (older server) both are
+    /// false, so the app falls back to the one-tap button.
+    nonisolated static func gatewayDetails(_ error: APIError) -> (upstream: Bool, timedOut: Bool) {
+        guard let raw = error.rawBody,
+              let data = raw.data(using: .utf8),
+              let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return (false, false)
+        }
+        let upstream = body["upstream"].map { !($0 is NSNull) } ?? false
+        let detail = (body["detail"] as? String ?? "").lowercased()
+        let timedOut = detail.contains("timed out") || detail.contains("timeout")
+        return (upstream, timedOut)
+    }
+
+    /// A 502 the gateway returned fast with an upstream 5xx, and not a
+    /// timeout: worth one automatic retry.
+    nonisolated static func isFastGatewayFailure(_ error: APIError) -> Bool {
+        guard error.statusCode == 502 else { return false }
+        let details = gatewayDetails(error)
+        return details.upstream && !details.timedOut
     }
 
     /// Merges per-image results by absolute hole number and player name.
