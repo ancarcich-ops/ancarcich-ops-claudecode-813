@@ -166,3 +166,43 @@ the server owner: downscale/crop server-side before the model
 call, raise the gateway timeout, or find why the cluttered
 frame errors. The reader itself, when it gets the card, is
 flawless on this test.
+
+**Third card, same day — upright paper card in a car (T/A/N/E):**
+four single-letter players, complete rounds, dashboard and
+windshield in frame at the top, no course name or date visible.
+Ground truth read by eye first (`real/tane.ground-truth.json`).
+
+- As uploaded (4032×3024): HTTP 200 once — all 72 scores
+  correct, printed totals 86/84/79 matched — then HTTP 502
+  `gateway_error` on the identical second attempt. Intermittent,
+  not deterministic.
+- At the app's own preparation (whole frame, 2400px): HTTP 422
+  `unreadable` — "That image couldn't be read as a scorecard."
+  So in the app today this legible card would most likely show
+  the couldn't-read message, not the scores.
+- Cropped to the card (1600px): HTTP 200, perfect read again,
+  saved as `tane-crop.response.json`.
+- Calibration notes: pars on holes 10 and 12 are printed
+  '4/5' and '5/4' — the reader returned null for both with a
+  warning (correct; neither combination is knowable from the
+  card, unlike Chester where it picked the first value).
+  Player E's total came back null because OUT/IN/TOT are blank
+  on the card even though all 18 cells are legible (cells sum
+  to 108; the app's review grid computes totals from cells
+  anyway). No course name or date invented — both null, with a
+  warning that neither is visible. The AT/NE rows under Par
+  were correctly excluded. No uncertain flags needed: every
+  cell was legible.
+
+**Updated finding:** across two real car/golf-cart photos, the
+reader's accuracy is perfect whenever it answers (144/144
+legible cells across Chester-cropped and T/A/N/E), and its
+calibration (null + uncertain on blanks, scribbles and
+ambiguous print) is right every time. The failure mode is
+framing-dependent availability: whole-frame photos including
+car/cart clutter fail at the gateway or as unreadable —
+Chester 4/4 whole-frame failures, T/A/N/E 1 success, 1× 502,
+1× 422 at app size — while the same cards cropped succeed
+every time (3/3). Server-side crop/downscale before the model
+call remains the fix to prioritise; a retry would also have
+saved the T/A/N/E 502.

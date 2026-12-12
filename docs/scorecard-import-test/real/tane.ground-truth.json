@@ -1,0 +1,12 @@
+{
+  "note": "User-supplied paper card photo, upright, taken in car (dashboard/windshield at top, thumb over bottom-right Women's HCP corner). Read by eye from enlarged crops BEFORE uploading. Players are single letters T, A, N, E. No course name and no date are visible anywhere in frame. Pars: holes 10 and 12 are printed '4/5' and '5/4' on the card - genuinely indeterminate from the card alone (both combinations sum to IN 36), so ground truth is null there; the reader returning null is correct behaviour, verified on two successful runs. E has no written OUT/TOT on the card, so ground-truth total is null; the cells sum to 108 (front 55, back 53), which is how the sum was verified by eye. Rows below PAR marked AT/NE are not gross scores. Circled cells are birdies on the card (legible): A7=6 front, T14=4, A13=3, A17=3, N1=4, N11=2, N14=4.",
+  "course": null,
+  "date": null,
+  "pars": {"1": 5, "2": 3, "3": 4, "4": 4, "5": 4, "6": 3, "7": 4, "8": 3, "9": 4, "10": null, "11": 3, "12": null, "13": 4, "14": 5, "15": 4, "16": 3, "17": 4, "18": 4},
+  "players": [
+    {"name": "T", "total": 86, "scores": {"1": 5, "2": 4, "3": 4, "4": 5, "5": 5, "6": 4, "7": 5, "8": 3, "9": 6, "10": 5, "11": 4, "12": 6, "13": 6, "14": 4, "15": 5, "16": 4, "17": 6, "18": 5}},
+    {"name": "A", "total": 84, "scores": {"1": 5, "2": 4, "3": 4, "4": 6, "5": 6, "6": 4, "7": 6, "8": 5, "9": 4, "10": 6, "11": 3, "12": 6, "13": 3, "14": 5, "15": 6, "16": 3, "17": 3, "18": 5}},
+    {"name": "N", "total": 79, "scores": {"1": 4, "2": 5, "3": 4, "4": 5, "5": 5, "6": 4, "7": 5, "8": 3, "9": 4, "10": 5, "11": 2, "12": 5, "13": 4, "14": 4, "15": 5, "16": 4, "17": 5, "18": 6}},
+    {"name": "E", "total": null, "scores": {"1": 7, "2": 5, "3": 8, "4": 7, "5": 7, "6": 5, "7": 5, "8": 5, "9": 6, "10": 6, "11": 4, "12": 6, "13": 7, "14": 6, "15": 7, "16": 4, "17": 7, "18": 6}}
+  ]
+}
