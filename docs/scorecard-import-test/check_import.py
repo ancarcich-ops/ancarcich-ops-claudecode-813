@@ -45,11 +45,12 @@ def load_token(arg):
         return fh.read().strip()
 
 
-def post(token, endpoint):
-    data = open(IMAGE, "rb").read()
+def post(token, endpoint, image=IMAGE):
+    data = open(image, "rb").read()
     req = urllib.request.Request(endpoint, data=data, method="POST")
     req.add_header("Authorization", f"Bearer {token}")
-    req.add_header("Content-Type", "image/jpeg")
+    ctype = "image/png" if image.lower().endswith(".png") else "image/jpeg"
+    req.add_header("Content-Type", ctype)
     try:
         with urllib.request.urlopen(req, timeout=120) as resp:
             return resp.status, resp.read().decode()
@@ -61,7 +62,9 @@ def diff(got, truth, uncertain_mode="miss"):
     """Return (label, status, detail) rows for every expected cell."""
     rows = []
     course = (got.get("course") or {})
-    rows.append(("course.name", "OK" if course.get("name") == truth["course"]
+    def norm(s):
+        return " ".join((s or "").split()).casefold()
+    rows.append(("course.name", "OK" if norm(course.get("name")) == norm(truth["course"])
                  else "MISS", f"got {course.get('name')!r} want {truth['course']!r}"))
     rows.append(("course.matched", "INFO",
                  f"id={course.get('matchedCourseId')!r} name={course.get('matchedCourseName')!r}"))
@@ -114,9 +117,11 @@ def main():
     ap.add_argument("--endpoint", default=DEFAULT_ENDPOINT)
     ap.add_argument("--uncertain", choices=["miss", "info"], default="miss",
                     help="miss for machine-legible fixtures (default), info for handwritten")
+    ap.add_argument("--image", default=IMAGE, help="scorecard image (default: clean fixture)")
+    ap.add_argument("--truth", default=TRUTH, help="ground-truth JSON (default: clean fixture)")
     args = ap.parse_args()
     token = load_token(args.token)
-    status, body = post(token, args.endpoint)
+    status, body = post(token, args.endpoint, args.image)
     print(f"HTTP {status}")
     try:
         payload = json.loads(body)
@@ -127,7 +132,7 @@ def main():
         print(json.dumps(payload, indent=2))
         return 1
 
-    truth = json.load(open(TRUTH))
+    truth = json.load(open(args.truth))
     rows = diff(payload, truth, args.uncertain)
     failed = 0
     for label, mark, detail in rows:

@@ -101,6 +101,7 @@ STICKS_TOKEN=<demo token> python3 docs/scorecard-import-test/check_import.py
 # or: --token @path/to/token-file   (avoid a raw token in argv: shell history, ps)
 # other host: --endpoint https://<preview>/api/mobile/imports/scorecard
 # handwritten fixtures: --uncertain info
+# real cards (see below): --image real/<card>.jpg --truth real/<card>.ground-truth.json --uncertain info
 ```
 
 `check_import.py` POSTs the fixture exactly as the app does (raw
@@ -120,3 +121,48 @@ player and one uncertain cell fails both checks in default mode;
 in `info` mode only the invented player fails. Only
 after the clean card reads perfectly is a harder photo (skewed
 paper, handwriting) a fair test.
+
+## Real cards, 2026-12-12 (user-supplied)
+
+Ground truth was read by eye from enlarged crops before any
+upload (`real/*.ground-truth.json`). Full responses are saved
+beside each fixture in `real/`.
+
+**18Birdies screenshot — Griffith Park (Harding), 2023-08-19:**
+perfect read, three runs, 72/72 scores, pars, totals; date and
+`source:"18birdies"` correct. One run returned the course name
+in ALL CAPS as printed on the card (checker now compares
+case-insensitively). `matchedCourseId` was null on every run —
+the name is right but no course match, so check the course list
+for this one. No uncertain flags.
+
+**Paper card — Chester Washington, photo taken sideways on the
+cart steering wheel, EZGO holder over the top edge:**
+
+- As uploaded (4032×3024, 2.9 MB): HTTP 502 `gateway_error`,
+  three times. Also 502 upright at 2048px and as a whole frame
+  at 1600px (4 failures total).
+- Cropped to the card (1600px): HTTP 200 twice, and a perfect
+  read both times — every legible cell correct (front nine
+  41/56/47/52, back nine through hole 15), holes 16–18 null +
+  `uncertain: true` (blank on the card, round stopped at 15),
+  pars correct using the first value where the card shows 4/5,
+  course matched to `chester-washington`, date null (blank on
+  card), totals null (IN/TOT blank). The putt/other rows under
+  Par were correctly not transcribed as strokes.
+- Calibration was exactly right: the three scribbled-over cells
+  (AC 11, AA 9, AA 12) came back flagged `uncertain: true` —
+  AA 12 read 7, which I could not confirm by eye, so flagged
+  and agreed between us. No confidently wrong cells, no
+  invented players.
+
+**The finding:** resolution is not the discriminator — framing
+is. Whole-frame photos that include the steering wheel and
+clutter fail at the gateway (twice-confirmed at two sizes);
+the same card cropped reads perfectly. The app downscales to
+2400px and sends the whole frame, so a real cart photo like
+this one would hit the same 502 in the app today. Options for
+the server owner: downscale/crop server-side before the model
+call, raise the gateway timeout, or find why the cluttered
+frame errors. The reader itself, when it gets the card, is
+flawless on this test.
