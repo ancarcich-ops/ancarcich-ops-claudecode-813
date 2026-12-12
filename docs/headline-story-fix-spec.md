@@ -33,7 +33,21 @@ story. The pairwise swing rows are fine as-is — across the holes
 both played Corn really was 5 ahead of Goldy — the app now labels
 those "didn't finish the round" and sorts unfinished opponents last.
 
-For Seuss.md's seat the generator picked Parian (8 ahead of you, biggest run: 6
+This is NOT the El Dorado case: at Moorpark everyone finished (Moorpark
+Country Club - Canyon Crest/Ridgeline, `cmxjigu530001ndqft2cdh2gx`,
+Dec 11, Seuss.md's seat) all four players scored all 18 holes — Brett
+won at 90 (+18), BigPeas was second at 93 (+21), Phil1 104 (+32),
+Seuss.md 95 (+23) — yet the story still reads **"BigPeas won by 2 —
+they picked up 6 over holes 3–8."** BigPeas beat the seat by 2
+(swing total −2 over 18 compared holes in the recap payload), but
+Brett beat the seat by 5 and won the round. Rule 0 does not cover
+this: BigPeas is a finisher. Fixes 1 ("beat you", never bare "won")
+and 2 (winner first) are still unimplemented server-side — the
+El Dorado app-side change only sorted/labelled the pairwise swing
+rows; `headline.story` is a server string the app renders verbatim,
+so no app change can fix its subject.
+
+For Seuss.md's seat at Quivira the generator picked Parian (8 ahead of you, biggest run: 6
 strokes over holes 15→2) when T-Bone was BOTH the round winner (+15 vs Parian's
 +18) AND ahead of the seat by more (11). At minimum, when the round winner also
 beat the seat, the story should feature the winner. Proposed order:
@@ -55,4 +69,9 @@ copy of the form "T-Bone beat you by 11 …". Also check a seat that won their
 round (story unchanged) and a seat the winner finished behind. El Dorado
 (`cmxf3kdxm0001r8yz0qq2sxjj`, Goldy's seat) must come back with
 HonMond as the story subject ("HonMond beat you by 10 …"), never
-Corn — Corn's card stops at hole 15.
+Corn — Corn's card stops at hole 15. Moorpark
+(`cmxjigu530001ndqft2cdh2gx`, Seuss.md's seat) must come back with
+Brett as the story subject ("Brett beat you by 5 …"), never BigPeas
+"winning" — BigPeas finished second, 3 strokes behind Brett, and
+only 2 ahead of the seat. Everyone scored all 18 holes there, so
+Rule 0 alone passing is not evidence this is fixed.
