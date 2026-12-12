@@ -13,6 +13,12 @@ import Foundation
 nonisolated struct APIError: Error, LocalizedError, Equatable {
     let message: String
     let statusCode: Int
+    /// Machine-readable `reason` from the error body, when the server
+    /// sent one ("gateway_error", "unreadable", …).
+    var reason: String? = nil
+    /// The raw error body for 5xx responses (it carries `detail` and
+    /// `upstream` on scorecard reads) — kept for debug logging only.
+    var rawBody: String? = nil
 
     var errorDescription: String? { message }
     var isUnauthorized: Bool { statusCode == 401 }
@@ -44,6 +50,7 @@ nonisolated struct MeResponse: Codable {
 
 nonisolated private struct ServerErrorBody: Codable {
     let error: String
+    let reason: String?
 }
 
 /// Body for POST /matches/:id/score. `strokes: null` clears the hole, so
@@ -1018,7 +1025,10 @@ nonisolated struct APIClient {
         var request = makeRequest(path: "imports/scorecard", method: "POST", token: token)
         request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
         request.httpBody = jpegData
-        request.timeoutInterval = 60
+        // A read takes ~55 s on a paper card, and the server may retry a
+        // transient upstream failure once internally — 60 s cut off reads
+        // the server was about to return successfully.
+        request.timeoutInterval = 180
         return try await perform(request)
     }
 
@@ -1267,9 +1277,14 @@ nonisolated struct APIClient {
         }
 
         guard (200 ..< 300).contains(http.statusCode) else {
-            let message = (try? decoder.decode(ServerErrorBody.self, from: data))?.error
-                ?? "Something went wrong (\(http.statusCode))."
-            throw APIError(message: message, statusCode: http.statusCode)
+            let body = try? decoder.decode(ServerErrorBody.self, from: data)
+            let message = body?.error ?? "Something went wrong (\(http.statusCode))."
+            throw APIError(
+                message: message,
+                statusCode: http.statusCode,
+                reason: body?.reason,
+                rawBody: http.statusCode >= 500 ? String(data: data.prefix(4000), encoding: .utf8) : nil
+            )
         }
     }
 
@@ -1287,9 +1302,14 @@ nonisolated struct APIClient {
         }
 
         guard (200 ..< 300).contains(http.statusCode) else {
-            let message = (try? decoder.decode(ServerErrorBody.self, from: data))?.error
-                ?? "Something went wrong (\(http.statusCode))."
-            throw APIError(message: message, statusCode: http.statusCode)
+            let body = try? decoder.decode(ServerErrorBody.self, from: data)
+            let message = body?.error ?? "Something went wrong (\(http.statusCode))."
+            throw APIError(
+                message: message,
+                statusCode: http.statusCode,
+                reason: body?.reason,
+                rawBody: http.statusCode >= 500 ? String(data: data.prefix(4000), encoding: .utf8) : nil
+            )
         }
 
         do {

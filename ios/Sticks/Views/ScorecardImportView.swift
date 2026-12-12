@@ -20,7 +20,17 @@ struct ScorecardImportView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: ScorecardImportViewModel
     @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var showsPicker = false
+    @State private var showsCamera = false
+    @State private var cropTarget: CropTarget?
     @FocusState private var focus: ImportFocus?
+
+    /// A staged photo being cropped.
+    private struct CropTarget: Identifiable {
+        let id = UUID()
+        let index: Int
+        let image: UIImage
+    }
 
     init(user: User, session: SessionStore, onImported: @escaping (String) -> Void) {
         self.user = user
@@ -36,10 +46,12 @@ struct ScorecardImportView: View {
             switch viewModel.phase {
             case .pick:
                 pickView.transition(.opacity)
+            case .prepare:
+                prepareView.transition(.opacity)
             case .reading:
                 readingView.transition(.opacity)
-            case .failed(let message):
-                failedView(message).transition(.opacity)
+            case .failed(let failure):
+                failedView(failure).transition(.opacity)
             case .review, .saving:
                 reviewView.transition(.opacity)
             }
@@ -53,6 +65,39 @@ struct ScorecardImportView: View {
         }
         .task { await viewModel.bootstrap(session: session) }
         .interactiveDismissDisabled(viewModel.phase == .saving)
+        .photosPicker(
+            isPresented: $showsPicker,
+            selection: $pickerItems,
+            maxSelectionCount: max(1, ScorecardImportViewModel.maxImages - viewModel.staged.count),
+            selectionBehavior: .ordered,
+            matching: .images
+        )
+        .fullScreenCover(isPresented: $showsCamera) {
+            ScorecardCaptureFlow(
+                onFinish: { image in
+                    showsCamera = false
+                    viewModel.stageCropped(image)
+                },
+                onCancel: { showsCamera = false },
+                onChoosePhoto: {
+                    showsCamera = false
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(450))
+                        showsPicker = true
+                    }
+                }
+            )
+        }
+        .fullScreenCover(item: $cropTarget) { target in
+            ScorecardCropView(
+                image: target.image,
+                onDone: { cropped in
+                    viewModel.replaceStaged(at: target.index, with: cropped)
+                    cropTarget = nil
+                },
+                onCancel: { cropTarget = nil }
+            )
+        }
     }
 
     // MARK: - Header
@@ -96,7 +141,7 @@ struct ScorecardImportView: View {
                         .kerning(-0.7)
                         .foregroundStyle(Color.sticksInk)
 
-                    Text("Played with 18Birdies, Arccos, another app, or a paper scorecard? Pick a screenshot of the scorecard and Sticks reads the scores for you.")
+                    Text("Played with 18Birdies, Arccos, another app, or a paper scorecard? Pick a screenshot or snap the card and Sticks reads the scores for you.")
                         .font(SticksFont.sans(14.5))
                         .foregroundStyle(Color.sticksMuted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -106,6 +151,7 @@ struct ScorecardImportView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     tipRow("rectangle.split.3x1", "Use the hole-by-hole scorecard, not a stats page.")
+                    tipRow("crop", "Paper card? Fill the frame with it. Crop out the cart, the wheel and your thumb and it reads far more reliably.")
                     tipRow("square.on.square", "Scores split across screenshots? Choose up to \(ScorecardImportViewModel.maxImages) and we'll put the round together.")
                     tipRow("pencil", "You'll check every number before anything is saved.")
                 }
@@ -148,7 +194,7 @@ struct ScorecardImportView: View {
                 Text("Reading your scorecard…")
                     .font(SticksFont.display(22, weight: .bold))
                     .foregroundStyle(Color.sticksInk)
-                Text("Pulling holes, pars and every player's scores.")
+                Text("Pulling holes, pars and every player's scores. Paper cards can take up to a minute.")
                     .font(SticksFont.sans(14))
                     .foregroundStyle(Color.sticksMuted)
             }
@@ -162,28 +208,130 @@ struct ScorecardImportView: View {
 
     // MARK: - Failed
 
-    private func failedView(_ message: String) -> some View {
-        VStack(spacing: 16) {
+    private func failedView(_ failure: ImportFailure) -> some View {
+        let icon: String
+        let title: String
+        var hint: String?
+        switch failure.kind {
+        case .retryable:
+            icon = "arrow.clockwise"
+            title = "That didn't go through"
+            if viewModel.staged.contains(where: { !ScorecardImportViewModel.looksLikeScreenshot($0) }) {
+                hint = "If it keeps failing, crop the photo tighter to just the card."
+            }
+        case .unreadable:
+            icon = "crop"
+            title = "Couldn't read that one"
+            hint = viewModel.staged.isEmpty ? nil : "Crop it to just the card, or take a new photo with the card filling the frame."
+        case .unavailable:
+            icon = "pencil.and.list.clipboard"
+            title = "Reading is off right now"
+        case .other:
+            icon = "doc.text.magnifyingglass"
+            title = "Couldn't read that one"
+        }
+        return VStack(spacing: 16) {
             Spacer()
-            Image(systemName: "doc.text.magnifyingglass")
-                .font(.system(size: 34, weight: .semibold))
+            Image(systemName: icon)
+                .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(Color.sticksGold)
                 .frame(width: 72, height: 72)
                 .background(Color.sticksGold.opacity(0.12))
                 .clipShape(.circle)
-            Text("Couldn't read that one")
+            Text(title)
                 .font(SticksFont.display(24, weight: .bold))
                 .foregroundStyle(Color.sticksInk)
-            Text(message)
+                .multilineTextAlignment(.center)
+            Text(failure.message)
                 .font(SticksFont.sans(14.5))
                 .foregroundStyle(Color.sticksMuted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            if let hint {
+                Text(hint)
+                    .font(SticksFont.sans(13.5))
+                    .foregroundStyle(Color.sticksFaint)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Spacer()
             Spacer()
         }
         .padding(.horizontal, 32)
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Prepare
+
+    private var prepareView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Card filling the frame?")
+                        .font(SticksFont.display(34, weight: .bold))
+                        .kerning(-0.7)
+                        .foregroundStyle(Color.sticksInk)
+                    Text("Sticks reads best when the scorecard is all you see. Tap Crop to trim away the cart, the dashboard or your thumb.")
+                        .font(SticksFont.sans(14.5))
+                        .foregroundStyle(Color.sticksMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                ForEach(Array(viewModel.staged.enumerated()), id: \.offset) { index, image in
+                    stagedCard(image, index: index)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+    }
+
+    private func stagedCard(_ image: UIImage, index: Int) -> some View {
+        Image(uiImage: image)
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(maxWidth: .infinity, maxHeight: 280)
+            .clipShape(.rect(cornerRadius: 12))
+            .frame(maxWidth: .infinity)
+            .padding(10)
+            .background(Color.sticksCard)
+            .clipShape(.rect(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.sticksHairline, lineWidth: 1))
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(.easeOut(duration: 0.2)) { viewModel.removeStaged(at: index) }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.sticksCream)
+                        .frame(width: 28, height: 28)
+                        .background(Color.sticksInk.opacity(0.7), in: .circle)
+                }
+                .padding(16)
+                .accessibilityLabel("Remove photo")
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    cropTarget = CropTarget(index: index, image: image)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "crop")
+                            .font(.system(size: 12, weight: .bold))
+                        Text("CROP")
+                            .font(SticksFont.mono(11))
+                            .kerning(0.9)
+                    }
+                    .foregroundStyle(Color.sticksCream)
+                    .padding(.horizontal, 14)
+                    .frame(height: 34)
+                    .background(Color.sticksGreen, in: .capsule)
+                    .shadow(color: Color.sticksInk.opacity(0.2), radius: 6, y: 3)
+                }
+                .padding(18)
+            }
     }
 
     // MARK: - Review
@@ -742,12 +890,22 @@ struct ScorecardImportView: View {
             switch viewModel.phase {
             case .pick:
                 photosButton(label: "CHOOSE SCREENSHOTS", icon: "photo.on.rectangle.angled")
+                cameraButton(label: "PHOTOGRAPH A PAPER CARD")
                 manualButton
+            case .prepare:
+                primaryButton(label: "READ SCORECARD", icon: "text.viewfinder") {
+                    Task { await viewModel.read(session: session) }
+                }
+                if viewModel.canStageMore {
+                    HStack(spacing: 10) {
+                        secondaryButton(label: "ADD PHOTO", icon: "plus") { showsPicker = true }
+                        secondaryButton(label: "CAMERA", icon: "camera") { showsCamera = true }
+                    }
+                }
             case .reading:
                 EmptyView()
-            case .failed:
-                photosButton(label: "TRY ANOTHER SCREENSHOT", icon: "photo.on.rectangle.angled")
-                manualButton
+            case .failed(let failure):
+                failedFooter(failure)
             case .review, .saving:
                 if focus == nil || viewModel.phase == .saving {
                     reviewFooter
@@ -761,12 +919,14 @@ struct ScorecardImportView: View {
     }
 
     private func photosButton(label: String, icon: String) -> some View {
-        PhotosPicker(
-            selection: $pickerItems,
-            maxSelectionCount: ScorecardImportViewModel.maxImages,
-            selectionBehavior: .ordered,
-            matching: .images
-        ) {
+        primaryButton(label: label, icon: icon) { showsPicker = true }
+    }
+
+    private func primaryButton(label: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            action()
+        } label: {
             HStack(spacing: 8) {
                 Image(systemName: icon)
                     .font(.system(size: 14, weight: .bold))
@@ -779,6 +939,61 @@ struct ScorecardImportView: View {
             .frame(height: 52)
         }
         .buttonStyle(CreateLedgeButtonStyle(showsLedge: true))
+    }
+
+    private func secondaryButton(label: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            action()
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .bold))
+                Text(label)
+                    .font(SticksFont.sans(14, weight: .bold))
+                    .kerning(0.5)
+            }
+            .foregroundStyle(Color.sticksGreen)
+            .frame(maxWidth: .infinity)
+            .frame(height: 46)
+            .background(Color.sticksCard)
+            .clipShape(.rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.sticksGreen.opacity(0.35), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func cameraButton(label: String) -> some View {
+        secondaryButton(label: label, icon: "camera") { showsCamera = true }
+    }
+
+    @ViewBuilder private func failedFooter(_ failure: ImportFailure) -> some View {
+        switch failure.kind {
+        case .retryable:
+            primaryButton(label: "TRY AGAIN", icon: "arrow.clockwise") {
+                Task { await viewModel.read(session: session) }
+            }
+            if viewModel.staged.contains(where: { !ScorecardImportViewModel.looksLikeScreenshot($0) }) {
+                secondaryButton(label: "CROP TIGHTER", icon: "crop") { viewModel.backToPrepare() }
+            }
+            manualButton
+        case .unreadable:
+            if viewModel.staged.isEmpty {
+                photosButton(label: "TRY ANOTHER PHOTO", icon: "photo.on.rectangle.angled")
+            } else {
+                primaryButton(label: "CROP TO THE CARD", icon: "crop") { viewModel.backToPrepare() }
+            }
+            secondaryButton(label: "TAKE A NEW PHOTO", icon: "camera") {
+                viewModel.startOver()
+                showsCamera = true
+            }
+            manualButton
+        case .unavailable:
+            primaryButton(label: "ENTER SCORES BY HAND", icon: "pencil") { viewModel.startManual() }
+        case .other:
+            photosButton(label: "TRY ANOTHER SCREENSHOT", icon: "photo.on.rectangle.angled")
+            manualButton
+        }
     }
 
     private var manualButton: some View {
@@ -883,10 +1098,10 @@ struct ScorecardImportView: View {
         }
         pickerItems = []
         guard !images.isEmpty else {
-            viewModel.phase = .failed("Couldn't open that image. Try a different screenshot.")
+            viewModel.phase = .failed(ImportFailure(kind: .other, message: "Couldn't open that image. Try a different screenshot."))
             return
         }
-        await viewModel.read(images: images, session: session)
+        await viewModel.stage(images, session: session)
     }
 }
 

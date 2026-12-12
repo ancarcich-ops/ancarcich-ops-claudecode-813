@@ -36,12 +36,33 @@ enum ImportHoleLayout: String, CaseIterable, Identifiable {
     var startingHole: Int { self == .back ? 10 : 1 }
 }
 
+/// Why a read failed — each one gets a different way forward.
+struct ImportFailure: Equatable {
+    enum Kind: Equatable {
+        /// 502 / network: transient — the same photo often works on a
+        /// second try, so offer one-tap Try again.
+        case retryable
+        /// 422: the reader looked and couldn't read it — a better (tighter)
+        /// photo or manual entry, never a blind retry.
+        case unreadable
+        /// 503 / endpoint missing: the feature is off server-side; retrying
+        /// can't help, so go straight to manual entry.
+        case unavailable
+        case other
+    }
+
+    let kind: Kind
+    let message: String
+}
+
 @Observable
 final class ScorecardImportViewModel {
     enum Phase: Equatable {
         case pick
+        /// Photos staged for reading; each can be cropped to the card.
+        case prepare
         case reading
-        case failed(String)
+        case failed(ImportFailure)
         case review
         case saving
     }
@@ -50,6 +71,8 @@ final class ScorecardImportViewModel {
     static let maxSeats = 8
 
     var phase: Phase = .pick
+    /// What will be sent, in order (full resolution; crops applied).
+    var staged: [UIImage] = []
     var thumbnails: [UIImage] = []
     var warnings: [String] = []
     var sourceLabel: String?
@@ -140,20 +163,70 @@ final class ScorecardImportViewModel {
         }
     }
 
+    // MARK: - Staging
+
+    var canStageMore: Bool { staged.count < Self.maxImages }
+
+    /// Adds photos to the send list. App screenshots (phone-screen tall)
+    /// are already "the card filling the frame", so a batch of only those
+    /// reads straight away; anything photo-shaped stops at Prepare so it
+    /// can be cropped first.
+    func stage(_ images: [UIImage], session: SessionStore) async {
+        let room = Self.maxImages - staged.count
+        guard room > 0, !images.isEmpty else { return }
+        let added = Array(images.prefix(room))
+        let wasEmpty = staged.isEmpty
+        staged.append(contentsOf: added)
+        if wasEmpty, added.allSatisfy(Self.looksLikeScreenshot) {
+            await read(session: session)
+        } else {
+            phase = .prepare
+        }
+    }
+
+    /// Stages an image that's already been cropped (camera flow).
+    func stageCropped(_ image: UIImage) {
+        guard canStageMore else { return }
+        staged.append(image)
+        phase = .prepare
+    }
+
+    func replaceStaged(at index: Int, with image: UIImage) {
+        guard staged.indices.contains(index) else { return }
+        staged[index] = image
+    }
+
+    func removeStaged(at index: Int) {
+        guard staged.indices.contains(index) else { return }
+        staged.remove(at: index)
+        if staged.isEmpty { phase = .pick }
+    }
+
+    /// Back to Prepare from a failure, keeping the photos to crop tighter.
+    func backToPrepare() {
+        phase = staged.isEmpty ? .pick : .prepare
+    }
+
+    nonisolated static func looksLikeScreenshot(_ image: UIImage) -> Bool {
+        let w = image.size.width, h = image.size.height
+        guard w > 0, h > 0 else { return false }
+        return max(w, h) / min(w, h) >= 1.8
+    }
+
     // MARK: - Reading
 
-    /// Sends every picked screenshot in parallel and merges what comes
-    /// back. Partial success still lands on the review grid with the
-    /// failures listed as warnings.
-    func read(images: [UIImage], session: SessionStore) async {
+    /// Sends every staged image in parallel and merges what comes back.
+    /// Partial success still lands on the review grid with the failures
+    /// listed as warnings. Also the one-tap Try again after a 502.
+    func read(session: SessionStore) async {
         guard let token = session.token else { return }
-        let picked = Array(images.prefix(Self.maxImages))
+        let picked = Array(staged.prefix(Self.maxImages))
         guard !picked.isEmpty else { return }
         thumbnails = picked
         phase = .reading
 
         var responses: [(Int, ScorecardImportResponse)] = []
-        var firstError: APIError?
+        var errors: [APIError] = []
         var sawOtherError = false
 
         await withTaskGroup(of: (Int, Result<ScorecardImportResponse, Error>).self) { group in
@@ -175,7 +248,10 @@ final class ScorecardImportViewModel {
                 case .success(let response): responses.append((index, response))
                 case .failure(let error as APIError):
                     if error.isUnauthorized { session.signOut(); return }
-                    if firstError == nil { firstError = error }
+                    #if DEBUG
+                    print("import_read_failed status=\(error.statusCode) reason=\(error.reason ?? "-") body=\(error.rawBody ?? "-")")
+                    #endif
+                    errors.append(error)
                 case .failure: sawOtherError = true
                 }
             }
@@ -183,13 +259,7 @@ final class ScorecardImportViewModel {
 
         guard !responses.isEmpty else {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
-            if let firstError {
-                phase = .failed(Self.friendlyMessage(for: firstError))
-            } else {
-                phase = .failed(sawOtherError
-                    ? "Can't reach Sticks. Check your connection and try again."
-                    : "Couldn't read that screenshot.")
-            }
+            phase = .failed(Self.failure(for: errors, sawOtherError: sawOtherError))
             return
         }
 
@@ -206,15 +276,29 @@ final class ScorecardImportViewModel {
         phase = .review
     }
 
-    /// Server messages are golfer-facing; a missing endpoint (the server
-    /// side hasn't shipped) gets a clear fallback instead of a raw code.
-    static func friendlyMessage(for error: APIError) -> String {
-        switch error.statusCode {
-        case 404, 405, 501:
-            return "Scorecard reading isn't available yet. You can still enter the scores by hand."
-        default:
-            return error.message
+    /// Picks the most useful way forward across every image's error:
+    /// feature-off beats everything (nothing else will work), then a
+    /// transient failure (retry may fix it), then unreadable.
+    static func failure(for errors: [APIError], sawOtherError: Bool) -> ImportFailure {
+        if let off = errors.first(where: { [404, 405, 501, 503].contains($0.statusCode) }) {
+            let message = off.statusCode == 503
+                ? off.message
+                : "Scorecard reading isn't available yet. You can still enter the scores by hand."
+            return ImportFailure(kind: .unavailable, message: message)
         }
+        if let transient = errors.first(where: { $0.statusCode == -1 || $0.statusCode == 502 || $0.statusCode == 504 || $0.reason == "gateway_error" }) {
+            let message = transient.statusCode == -1
+                ? transient.message
+                : "The reader didn't answer that time. The same photo often works on a second try."
+            return ImportFailure(kind: .retryable, message: message)
+        }
+        if errors.isEmpty, sawOtherError {
+            return ImportFailure(kind: .retryable, message: "Can't reach Sticks. Check your connection and try again.")
+        }
+        if let unreadable = errors.first(where: { $0.statusCode == 422 }) {
+            return ImportFailure(kind: .unreadable, message: unreadable.message)
+        }
+        return ImportFailure(kind: .other, message: errors.first?.message ?? "Couldn't read that scorecard.")
     }
 
     /// Merges per-image results by absolute hole number and player name.
@@ -367,6 +451,7 @@ final class ScorecardImportViewModel {
 
     func startOver() {
         phase = .pick
+        staged = []
         thumbnails = []
         warnings = []
         saveError = nil
@@ -644,7 +729,9 @@ final class ScorecardImportViewModel {
     }
 
     /// Long edge ≤ 2400 px (scorecard digits need the resolution), JPEG
-    /// stepped down until it's under 5 MB.
+    /// stepped down until it's under 5 MB. Runs on the already-cropped
+    /// image, so a card cropped out of a 4032px photo keeps every pixel
+    /// it had (up to 2400) instead of shrinking with the whole frame.
     nonisolated static func jpegData(from image: UIImage) async -> Data? {
         let maxDimension: CGFloat = 2400
         let maxBytes = 5 * 1024 * 1024

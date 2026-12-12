@@ -597,6 +597,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sticks/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Sticks uses the camera to photograph a paper scorecard so it can read the scores into a round for you.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Sticks works with Health to launch its Apple Watch companion automatically and record your rounds as golf workouts.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Sticks saves your rounds to Health as golf workouts from your Apple Watch.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sticks uses your location to show live GPS distances to the green while you play, to keep those distances live on your lock screen and Apple Watch during a round, and to find courses near you when you set up a round.";
@@ -633,6 +634,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sticks/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Sticks uses the camera to photograph a paper scorecard so it can read the scores into a round for you.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Sticks works with Health to launch its Apple Watch companion automatically and record your rounds as golf workouts.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Sticks saves your rounds to Health as golf workouts from your Apple Watch.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sticks uses your location to show live GPS distances to the green while you play, to keep those distances live on your lock screen and Apple Watch during a round, and to find courses near you when you set up a round.";

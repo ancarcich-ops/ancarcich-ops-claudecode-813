@@ -206,3 +206,26 @@ Chester 4/4 whole-frame failures, T/A/N/E 1 success, 1× 502,
 every time (3/3). Server-side crop/downscale before the model
 call remains the fix to prioritise; a retry would also have
 saved the T/A/N/E 502.
+
+## 2026-12-12 — app crop-first path (build with crop UI / camera guide)
+
+- Pixel math on point 2 ("crop before the 2400 downscale"): in the
+  whole-frame T/A/N/E upload the card already occupied ~2279×1583 of
+  the 2400×1800 image; crop-first gives 2400×1667. Card resolution
+  barely changes, so crop order does not explain that 422 — the
+  clutter (dash, windshield) is the likelier cause. Crop-first still
+  matters for small-in-frame cards like Chester.
+- Live server, exactly what the app now sends (crop box
+  0.04,0.10,0.99,0.98 at full resolution → 2400×1667, 592 KB):
+  200, 200, 200, 200, then 422 on a fifth identical upload. Reads
+  that succeeded took 54.9 s and 56.5 s; the 422 took 70.3 s. The
+  reader is not deterministic on identical input.
+- Simulator end-to-end (pick photo → Prepare → CROP → READ): first
+  attempt failed client-side at 60 s ("Can't reach Sticks") — the
+  app's import timeout was 60 s and reads take ~55 s plus any server
+  retry. TRY AGAIN then returned the grid; every visible cell matched
+  ground truth, totals 86/84/79/108. Fixed: import timeout now 180 s,
+  loading copy says paper cards can take up to a minute.
+- Server ask: ~55 s per paper-card read is long; anything that cuts
+  model latency (smaller image to the model, faster model for the
+  first pass) directly cuts failures and wait.
