@@ -19,7 +19,8 @@ image/jpeg`, `Authorization: Bearer <demo token>`,
 
 | Case | Result |
 | --- | --- |
-| Clean test scorecard | **503** — "Scorecard reading is unavailable right now. You can still enter the scores by hand." (~0.8–1.5 s, twice) |
+| Clean test scorecard (first runs) | **503** — "Scorecard reading is unavailable right now" + `"reason":"gateway_rejected"` (~0.8–1.5 s) |
+| Clean test scorecard (later, 2026-12-12) | **200, perfect read** — see "Pass" below |
 | 0 bytes | 400 — "That file isn't an image." |
 | No auth | 401 — "Not signed in" |
 
@@ -61,18 +62,27 @@ Example rejected request (2026-12-12 11:47 UTC):
 `x-matched-path: /api/mobile/imports/scorecard`, body
 `{"error":"Scorecard reading is unavailable right now. You can still enter the scores by hand.","reason":"gateway_rejected"}`.
 
+Later the same day the gateway rejection cleared: the endpoint
+returned **200 with a perfect read** — course "Quivira Golf Club"
+matched to `quivira-golf-club`, date 2026-11-10, roundHoles 18,
+all 18 pars correct, Mike S. 79 and Jordan L. 81 with every one
+of the 36 scores matching ground truth, no warnings, no uncertain
+flags. `source` came back `"other"` for the rendered card, which
+is display-only. The diff is automated: `check_import.py` replays
+the POST and reports PASS/FAIL per cell (see below).
+
 ## Re-run after the key is configured
 
 ```sh
-python3 docs/scorecard-import-test/make_test_scorecard.py
-TOKEN=<demo token>
-curl -X POST -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: image/jpeg' \
-  --data-binary @docs/scorecard-import-test/test-scorecard.jpg \
-  https://sticks-golf.vercel.app/api/mobile/imports/scorecard
+python3 docs/scorecard-import-test/make_test_scorecard.py   # regenerate image + ground truth
+STICKS_TOKEN=<demo token> python3 docs/scorecard-import-test/check_import.py
 ```
 
-Then diff the response against `test-scorecard.ground-truth.json`:
-course name, each par, and every player's strokes per hole. Only
+`check_import.py` POSTs the fixture exactly as the app does (raw
+JPEG, demo bearer token, production host) and diffs every cell
+against `test-scorecard.ground-truth.json`: course name and
+match, date, roundHoles, pars 1–18, each player's 18 strokes,
+printed totals, and any uncertain flags. It exits non-zero on
+any mismatch or non-200 response, so it can gate directly. Only
 after the clean card reads perfectly is a harder photo (skewed
 paper, handwriting) a fair test.
