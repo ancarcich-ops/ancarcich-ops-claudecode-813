@@ -2,13 +2,24 @@
 """Run the clean fixture against the live import endpoint and diff cells.
 
 Usage:
-    python3 check_import.py [token-or-@file] [--endpoint URL]
+    STICKS_TOKEN=... python3 check_import.py [--endpoint URL] [--uncertain miss|info]
+    python3 check_import.py --token @path/to/token-file
 
-Defaults: token from the environment (STICKS_TOKEN) or /tmp/sticks-token;
-endpoint https://sticks-golf.vercel.app/api/mobile/imports/scorecard.
+Token: --token @file, else $STICKS_TOKEN, else /tmp/sticks-token. A raw
+token can be passed as --token <value>, but that lands in shell history and
+the process list, so prefer the env var or a file.
+Endpoint defaults to https://sticks-golf.vercel.app/api/mobile/imports/scorecard.
+
+--uncertain decides how cells the reader flags as uncertain are judged:
+  miss (default) - this rendered fixture is machine-legible, so any
+                   uncertain flag is a failure.
+  info           - for handwritten/skewed fixtures, where flagging a
+                   hard cell is the correct behaviour.
+
 Prints a cell-by-cell diff against test-scorecard.ground-truth.json and
-exits 1 on any mismatch, error, or missing cells.
+exits 1 on any mismatch, error, missing or invented player.
 """
+import argparse
 import json
 import os
 import sys
@@ -23,7 +34,10 @@ DEFAULT_ENDPOINT = "https://sticks-golf.vercel.app/api/mobile/imports/scorecard"
 
 def load_token(arg):
     if arg:
-        return open(arg[1:]).read().strip() if arg.startswith("@") else arg
+        if arg.startswith("@"):
+            with open(arg[1:]) as fh:
+                return fh.read().strip()
+        return arg
     env = os.environ.get("STICKS_TOKEN")
     if env:
         return env
@@ -43,8 +57,8 @@ def post(token, endpoint):
         return e.code, e.read().decode()
 
 
-def diff(got, truth):
-    """Yield (label, status, detail) rows for every expected cell."""
+def diff(got, truth, uncertain_mode="miss"):
+    """Return (label, status, detail) rows for every expected cell."""
     rows = []
     course = (got.get("course") or {})
     rows.append(("course.name", "OK" if course.get("name") == truth["course"]
@@ -80,23 +94,29 @@ def diff(got, truth):
                      "OK" if not bad else "MISS",
                      "all 18 match" if not bad else f"wrong (hole, got, want): {bad}"))
         if uncertain:
-            rows.append((f"{tp['name']} uncertain", "INFO",
+            rows.append((f"{tp['name']} uncertain",
+                         "MISS" if uncertain_mode == "miss" else "INFO",
                          f"flagged holes: {uncertain}"))
         rows.append((f"{tp['name']} total", "OK" if gp.get("total") == tp["total"]
                      else "MISS", f"got {gp.get('total')!r} want {tp['total']}"))
+    expected = {tp["name"].lower() for tp in truth["players"]}
+    extra = sorted(set(by_name) - expected)
+    rows.append(("no invented players", "OK" if not extra else "MISS",
+                 "none" if not extra else f"unexpected: {extra}"))
     if got.get("warnings"):
         rows.append(("warnings", "INFO", "; ".join(got["warnings"])))
     return rows
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("-")]
-    endpoint = DEFAULT_ENDPOINT
-    for i, a in enumerate(sys.argv):
-        if a == "--endpoint" and i + 1 < len(sys.argv):
-            endpoint = sys.argv[i + 1]
-    token = load_token(args[0] if args else None)
-    status, body = post(token, endpoint)
+    ap = argparse.ArgumentParser(description="Diff the scorecard import against ground truth.")
+    ap.add_argument("--token", help="@file (preferred) or raw token; default $STICKS_TOKEN or /tmp/sticks-token")
+    ap.add_argument("--endpoint", default=DEFAULT_ENDPOINT)
+    ap.add_argument("--uncertain", choices=["miss", "info"], default="miss",
+                    help="miss for machine-legible fixtures (default), info for handwritten")
+    args = ap.parse_args()
+    token = load_token(args.token)
+    status, body = post(token, args.endpoint)
     print(f"HTTP {status}")
     try:
         payload = json.loads(body)
@@ -108,7 +128,7 @@ def main():
         return 1
 
     truth = json.load(open(TRUTH))
-    rows = diff(payload, truth)
+    rows = diff(payload, truth, args.uncertain)
     failed = 0
     for label, mark, detail in rows:
         if mark == "MISS":

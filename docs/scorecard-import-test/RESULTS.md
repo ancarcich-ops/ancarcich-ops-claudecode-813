@@ -89,21 +89,34 @@ just accuracy. Cells the reader can't read must come back `null`
 with `uncertain: true`, never a plausible guess — the app
 pre-fills an editable grid, and a confidently wrong 5 is far
 harder to catch than a blank. 34/36 with the two misses flagged
-beats 36/36 unflagged on an easy card. `check_import.py` already
-reports uncertain flags per player.
+beats 36/36 unflagged on an easy card. Run that fixture with
+`--uncertain info` so flags are reported, not failed; wrong values
+and invented players still fail.
 
-## Re-run after the key is configured
+## Re-run
 
 ```sh
 python3 docs/scorecard-import-test/make_test_scorecard.py   # regenerate image + ground truth
 STICKS_TOKEN=<demo token> python3 docs/scorecard-import-test/check_import.py
+# or: --token @path/to/token-file   (avoid a raw token in argv: shell history, ps)
+# other host: --endpoint https://<preview>/api/mobile/imports/scorecard
+# handwritten fixtures: --uncertain info
 ```
 
 `check_import.py` POSTs the fixture exactly as the app does (raw
 JPEG, demo bearer token, production host) and diffs every cell
 against `test-scorecard.ground-truth.json`: course name and
 match, date, roundHoles, pars 1–18, each player's 18 strokes,
-printed totals, and any uncertain flags. It exits non-zero on
-any mismatch or non-200 response, so it can gate directly. Only
+printed totals, uncertain flags, and that no player was returned
+who isn't on the card. Uncertain flags are failures by default
+(this card is machine-printed, so any doubt is a reader problem).
+It exits non-zero on any mismatch, invented player or non-200
+response, so it can gate directly.
+
+Re-verified 2026-12-12 after the review fixes: env token +
+`--endpoint` only → HTTP 200, PASS (previously that form sent the
+URL as the token and got 401). A synthetic payload with a third
+player and one uncertain cell fails both checks in default mode;
+in `info` mode only the invented player fails. Only
 after the clean card reads perfectly is a harder photo (skewed
 paper, handwriting) a fair test.
