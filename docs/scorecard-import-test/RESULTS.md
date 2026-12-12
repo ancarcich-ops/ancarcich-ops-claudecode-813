@@ -29,6 +29,38 @@ the reader not being configured (no AI key on the server, per the
 spec's 503 row) rather than a slow or failing model call — from the
 client side that distinction can't be proven, only timed.
 
+## Host check (2026-12-12, follow-up)
+
+The test POSTs went to the **production** host, not a preview or
+staging deployment:
+
+- URL: `https://sticks-golf.vercel.app/api/mobile/imports/scorecard`
+  — the same base URL hardcoded in the app (`APIClient.swift`,
+  `baseURL = https://sticks-golf.vercel.app/api/mobile`).
+  `sticks-golf.vercel.app` is the project's production domain alias;
+  preview deployments get hashed deployment domains, and none was
+  used.
+- The custom domain `sticks-golf.app` serves the same deployment:
+  same 8-key push-prefs and the same 503 on the import path.
+- Same host, same minute: `GET /me/push-prefs` returned all eight
+  keys including `addedToRound`, while the authenticated import
+  POST returned 503. So the deployment has the new database column
+  but the import still fails there — the per-environment-variable
+  (preview vs production) explanation does not fit, since the
+  request demonstrably landed on production.
+- Later responses also carry `"reason": "gateway_rejected"` in the
+  503 body (consistent across repeats; the first run's body had no
+  `reason` field). That suggests the server reaches its AI gateway
+  call and the gateway rejects it — e.g. missing/invalid key on the
+  server, unknown model id, or a host allowlist — rather than the
+  request never leaving the server. Server-side logs for the
+  `x-vercel-id` on a rejected request will say which.
+
+Example rejected request (2026-12-12 11:47 UTC):
+`x-vercel-id: pdx1::iad1::vs9jk-1797076048171-0bc46e7381de`,
+`x-matched-path: /api/mobile/imports/scorecard`, body
+`{"error":"Scorecard reading is unavailable right now. You can still enter the scores by hand.","reason":"gateway_rejected"}`.
+
 ## Re-run after the key is configured
 
 ```sh
