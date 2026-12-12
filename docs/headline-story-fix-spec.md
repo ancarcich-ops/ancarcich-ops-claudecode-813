@@ -33,6 +33,15 @@ story. The pairwise swing rows are fine as-is — across the holes
 both played Corn really was 5 ahead of Goldy — the app now labels
 those "didn't finish the round" and sorts unfinished opponents last.
 
+**Implemented deviation (server, Dec 12):** candidates must have
+scored **at least as many holes as the seat**, not every hole of
+the round. Recaps are also read mid-round, when nobody has
+finished; a flat every-hole filter silently dropped the match
+story from every live card (caught by the existing recap tests on
+three-hole fixtures). When the seat has finished, the rule equals
+the spec's (El Dorado: Corn's 15 against Goldy's 18 is excluded,
+HonMond is subject); while live, it keeps the story alive.
+
 This is NOT the El Dorado case: at Moorpark everyone finished (Moorpark
 Country Club - Canyon Crest/Ridgeline, `cmxjigu530001ndqft2cdh2gx`,
 Dec 11, Seuss.md's seat) all four players scored all 18 holes — Brett
@@ -60,6 +69,13 @@ beat the seat, the story should feature the winner. Proposed order:
 
 The "biggest single run against the seat" angle (what picked Parian) can stay as
 the stretch detail, not the subject.
+
+## Status (Dec 12)
+
+Implemented and deployed server-side, deviation above included.
+Verified live: Quivira → "T-Bone beat Seuss.md by 11 …", El Dorado
+→ "HonMond beat Goldy by 10 …" (never Corn), Moorpark → "Brett
+beat Seuss.md by 5 …" (never BigPeas "winning").
 
 ## Verify against
 
