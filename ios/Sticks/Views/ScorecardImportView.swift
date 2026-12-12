@@ -106,7 +106,7 @@ struct ScorecardImportView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     tipRow("rectangle.split.3x1", "Use the hole-by-hole scorecard, not a stats page.")
-                    tipRow("square.on.square", "Front and back nine on separate screens? Pick both, up to \(ScorecardImportViewModel.maxImages).")
+                    tipRow("square.on.square", "Scores split across screenshots? Choose up to \(ScorecardImportViewModel.maxImages) and we'll put the round together.")
                     tipRow("pencil", "You'll check every number before anything is saved.")
                 }
             }
