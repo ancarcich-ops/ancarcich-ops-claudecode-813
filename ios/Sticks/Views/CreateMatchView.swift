@@ -321,12 +321,6 @@ struct CreateMatchView: View {
             if step == .round, !viewModel.isEditing, !isTournamentBound {
                 tournamentNote
             }
-
-            if step == .round, !viewModel.isEditing, !isTournamentBound {
-                importCard
-                    .tutorialAnchor(TutorialAnchor.createImport, scrollable: true)
-                    .padding(.top, 8)
-            }
         }
     }
 
@@ -441,6 +435,14 @@ struct CreateMatchView: View {
             courseGroup
 
             templateSection
+
+            // Import sits below the saved setups, not at the top: setting
+            // up a new round is this page's job, importing a finished
+            // one is the secondary path.
+            if !viewModel.isEditing, !isTournamentBound {
+                importCard
+                    .tutorialAnchor(TutorialAnchor.createImport, scrollable: true)
+            }
 
             if viewModel.roundStage >= 1 {
                 teeHolesGroup
