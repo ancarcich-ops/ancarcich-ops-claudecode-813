@@ -26,6 +26,10 @@ struct StatsView: View {
     @State private var viewModel = StatsViewModel()
     @State private var baselineSelection: BaselineSelection = .hcp(10)
     @State private var showsCreate = false
+    /// The import pill goes straight to the screenshot-import flow
+    /// (what "Already played?" opens in the new-round wizard), so a
+    /// player who came here to import never lands on Start a round.
+    @State private var showsImport = false
     @State private var path = NavigationPath()
 
     var body: some View {
@@ -82,6 +86,12 @@ struct StatsView: View {
                 handleCreated(matchId)
             }
         }
+        .fullScreenCover(isPresented: $showsImport) {
+            ScorecardImportView(user: user, session: session) { matchId in
+                showsImport = false
+                handleCreated(matchId)
+            }
+        }
         .popsToRoot(on: .stats, path: $path)
         .task {
             await viewModel.load(session: session)
@@ -112,7 +122,7 @@ struct StatsView: View {
                     .tutorialAnchor(TutorialAnchor.statsHero, scrollable: true)
 
                 if stats.matchesPlayed > 0 {
-                    AtAGlanceGrid(stats: stats, onImport: { showsCreate = true })
+                    AtAGlanceGrid(stats: stats, onImport: { showsImport = true })
                         .tutorialAnchor(TutorialAnchor.statsGlance, scrollable: true)
                     WinsByGameGrid(wins: stats.winsByGame)
                 }
@@ -169,7 +179,7 @@ struct StatsView: View {
     /// card only appears when matchesPlayed > 0, so the empty state
     /// and the header pill never show at the same time.
     private var addScoreFooter: some View {
-        importPill { showsCreate = true }
+        importPill { showsImport = true }
             .padding(.horizontal, 20)
             .padding(.top, 12)
             .padding(.bottom, 16)
