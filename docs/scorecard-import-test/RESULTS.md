@@ -62,14 +62,35 @@ Example rejected request (2026-12-12 11:47 UTC):
 `x-matched-path: /api/mobile/imports/scorecard`, body
 `{"error":"Scorecard reading is unavailable right now. You can still enter the scores by hand.","reason":"gateway_rejected"}`.
 
-Later the same day the gateway rejection cleared: the endpoint
-returned **200 with a perfect read** — course "Quivira Golf Club"
-matched to `quivira-golf-club`, date 2026-11-10, roundHoles 18,
-all 18 pars correct, Mike S. 79 and Jordan L. 81 with every one
-of the 36 scores matching ground truth, no warnings, no uncertain
-flags. `source` came back `"other"` for the rendered card, which
-is display-only. The diff is automated: `check_import.py` replays
+Later the same day the endpoint returned **200 with a perfect
+read** — course "Quivira Golf Club" matched to
+`quivira-golf-club`, date 2026-11-10, roundHoles 18, all 18 pars
+correct, Mike S. 79 and Jordan L. 81 with every one of the 36
+scores matching ground truth, no warnings, no uncertain flags.
+`source` came back `"other"` for the rendered card, which is
+display-only. The diff is automated: `check_import.py` replays
 the POST and reports PASS/FAIL per cell (see below).
+
+**Cause of the 503s (corrected record):** nothing was wrong with
+the server-side gateway configuration, and no config change fixed
+it. The config was correct from the moment `AI_GATEWAY_MODEL`
+was set. The model, `anthropic/claude-sonnet-5`, is paid, and
+the gateway account was on the free tier — the gateway's own
+error was "Free tier users do not have access to this model."
+Adding $15 of gateway credit unblocked it. For the next 403:
+check the billing page before hunting for a config change that
+never happened. That error also only surfaced once a real
+inference call was made rather than a catalogue read, which is
+why a catalogue check and the live endpoint disagreed for most
+of a day while both told the truth.
+
+**Next test (skewed/handwritten card):** judge calibration, not
+just accuracy. Cells the reader can't read must come back `null`
+with `uncertain: true`, never a plausible guess — the app
+pre-fills an editable grid, and a confidently wrong 5 is far
+harder to catch than a blank. 34/36 with the two misses flagged
+beats 36/36 unflagged on an easy card. `check_import.py` already
+reports uncertain flags per player.
 
 ## Re-run after the key is configured
 
