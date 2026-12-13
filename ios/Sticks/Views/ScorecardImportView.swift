@@ -639,8 +639,15 @@ struct ScorecardImportView: View {
                     .kerning(0.6)
                     .foregroundStyle(seat.isMe ? Color.sticksCream : Color.sticksFaint)
                     .frame(width: 36, height: 26)
-                    .background(seat.isMe ? Color.sticksGreen : Color.sticksPanel2)
+                    .background(seat.isMe ? Color.sticksGreen : Color.clear)
                     .clipShape(.capsule)
+                    .overlay {
+                        // Unselected rows get an outline only, so the one
+                        // filled pill reads as "this is you".
+                        if !seat.isMe {
+                            Capsule().strokeBorder(Color.sticksHairline, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                        }
+                    }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(seat.isMe ? "This row is you" : "Mark this row as you")
