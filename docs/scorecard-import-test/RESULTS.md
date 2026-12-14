@@ -229,3 +229,29 @@ saved the T/A/N/E 502.
 - Server ask: ~55 s per paper-card read is long; anything that cuts
   model latency (smaller image to the model, faster model for the
   first pass) directly cuts failures and wait.
+
+## 2026-12-14 — #707 live; paper cards now time out every time
+
+- #707 fields are live: a non-image upload returned
+  `502 {"reason":"gateway_error","detail":"the gateway returned HTTP 400","upstream":400}`.
+  That should be a 400 "That file isn't an image." — the server is
+  passing a provider 4xx through as a 502.
+- Paper cards: `chester-cropped-card.jpg` (read fine before at ~55 s)
+  now returns `502 detail:"the gateway timed out"` at **40.7 s**, every
+  time. Simulator: 4/4 attempts (incl. a tighter crop) timed out the
+  same way. A ~40 s gateway timeout is shorter than a paper-card read
+  (~55 s, measured 54.9 / 56.5 s on 12-12), so paper cards cannot
+  succeed at the moment. Screenshots are unaffected: Griffith 200 in
+  19.3 s.
+- App side: auto-retry only on `upstream` 5xx; a timeout gets a button
+  with "The reader took too long on that photo. Try again in a moment,
+  or enter the scores by hand." (no longer suggests cropping, which
+  doesn't help a timeout).
+
+## 2026-12-14 — full simulator pass before 2.1.1
+
+- Griffith screenshot → review grid → course pick → ME → SAVE ROUND: saved round `cmxnlfh5c000lwhkdnnflye5o` was COMPLETED, 19 Aug 2023, Griffith Park - Harding Course, 18 holes, totals 95/92/122/89, holes 1 and 18 matching the grid. Deleted afterwards (DELETE 200, gone from stats). An earlier pass's round `cmxnkrl6q0001g0nb0c64nk7d` was also verified and deleted.
+- Fixed: switching 18 HOLES / FRONT 9 / BACK 9 used to throw away the hidden holes (grid went blank). Hidden holes are now kept and come back. Verified in the simulator, edits included.
+- Fixed: tapping a score cell selects its digits, so one Delete clears it.
+- Blank holes still block SAVE ("N scores missing"); the note under the grid says so.
+- Still open on the server: paper cards hit the gateway timeout at about 40 s (they need about 55 s). A non-image upload returns 502 `upstream:400` instead of 400.

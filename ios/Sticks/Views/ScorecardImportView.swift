@@ -8,8 +8,10 @@
 //  round wizard's first step.
 //
 
+import Combine
 import PhotosUI
 import SwiftUI
+import UIKit
 
 struct ScorecardImportView: View {
     let user: User
@@ -31,6 +33,8 @@ struct ScorecardImportView: View {
         let index: Int
         let image: UIImage
     }
+
+    @State private var keyboardShown = false
 
     init(user: User, session: SessionStore, onImported: @escaping (String) -> Void) {
         self.user = user
@@ -64,6 +68,12 @@ struct ScorecardImportView: View {
             Task { await loadPicked(items) }
         }
         .task { await viewModel.bootstrap(session: session) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardShown = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
+        }
         .interactiveDismissDisabled(viewModel.phase == .saving)
         .photosPicker(
             isPresented: $showsPicker,
@@ -813,7 +823,24 @@ struct ScorecardImportView: View {
                     totalCell("TOT", header: true)
                     totalCell(viewModel.parTotal.map(String.init) ?? "–", header: false)
                     ForEach(viewModel.seats) { seat in
-                        totalCell(String(viewModel.total(for: seat)), header: false, bold: true)
+                        let missing = seat.scores.filter { $0 == nil }.count
+                        if missing > 0 && missing < seat.scores.count {
+                            // A blank hole would otherwise silently shrink the
+                            // total; say how many holes it covers.
+                            VStack(spacing: 1) {
+                                Text("\(viewModel.total(for: seat))")
+                                    .font(SticksFont.mono(13, weight: .bold))
+                                    .foregroundStyle(Color.sticksMuted)
+                                Text("\(seat.scores.count - missing)/\(seat.scores.count)")
+                                    .font(SticksFont.mono(8.5))
+                                    .foregroundStyle(Color.sticksError)
+                            }
+                            .frame(width: 46, height: rowHeight)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(viewModel.total(for: seat)) through \(seat.scores.count - missing) of \(seat.scores.count) holes")
+                        } else {
+                            totalCell(String(viewModel.total(for: seat)), header: false, bold: true)
+                        }
                     }
                 }
                 .frame(width: 46)
@@ -834,7 +861,9 @@ struct ScorecardImportView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text("Tap any number to change it. Unknown pars use the course's when you save.")
+            Text(viewModel.seats.contains { $0.scores.contains(nil) }
+                 ? "Tap any number to change it. Fill the blank holes to save. Unknown pars use the course's."
+                 : "Tap any number to change it. Unknown pars use the course's when you save.")
                 .font(SticksFont.sans(12.5))
                 .foregroundStyle(Color.sticksFaint)
         }
@@ -914,7 +943,11 @@ struct ScorecardImportView: View {
             case .failed(let failure):
                 failedFooter(failure)
             case .review, .saving:
-                if focus == nil || viewModel.phase == .saving {
+                // Hide only while the keyboard is actually on screen. Keying
+                // off `focus` left SAVE ROUND missing when focus went stale
+                // after the keyboard was dismissed (seen in QA after picking
+                // a course).
+                if !keyboardShown || viewModel.phase == .saving {
                     reviewFooter
                 }
             }
@@ -1165,6 +1198,13 @@ private struct NumberCell: View {
                 }
             }
             .onAppear { text = value.map(String.init) ?? "" }
+            .onChange(of: focus.wrappedValue) { _, newFocus in
+                // Select the digits so typing replaces them and one Delete clears them.
+                guard newFocus == focusKey, !text.isEmpty else { return }
+                DispatchQueue.main.async {
+                    UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                }
+            }
             .onChange(of: value) { _, newValue in
                 let rendered = newValue.map(String.init) ?? ""
                 if rendered != text { text = rendered }

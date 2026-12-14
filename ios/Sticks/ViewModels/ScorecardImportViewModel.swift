@@ -305,7 +305,7 @@ final class ScorecardImportViewModel {
             if transient.statusCode == -1 {
                 message = transient.message
             } else if gatewayDetails(transient).timedOut {
-                message = "The reader ran out of time on that photo. Cropping tighter to the card often helps."
+                message = "The reader took too long on that photo. Try again in a moment, or enter the scores by hand."
             } else {
                 message = "The reader didn't answer that time. The same photo often works on a second try."
             }
@@ -321,8 +321,7 @@ final class ScorecardImportViewModel {
     }
 
     /// Reads `detail` and `upstream` from a 502 body (server #707).
-    /// Lenient on shape: `upstream` counts when present and non-null,
-    /// whatever its type. Without either field (older server) both are
+    /// `upstream` counts only when it is a 5xx status. Without either field (older server) both are
     /// false, so the app falls back to the one-tap button.
     nonisolated static func gatewayDetails(_ error: APIError) -> (upstream: Bool, timedOut: Bool) {
         guard let raw = error.rawBody,
@@ -330,7 +329,12 @@ final class ScorecardImportViewModel {
               let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             return (false, false)
         }
-        let upstream = body["upstream"].map { !($0 is NSNull) } ?? false
+        // `upstream` is the provider's HTTP status. Only a 5xx means the
+        // provider fell over; a 4xx (e.g. it rejected the image) won't
+        // change on a retry.
+        let upstreamStatus = (body["upstream"] as? NSNumber)?.intValue
+            ?? Int((body["upstream"] as? String) ?? "")
+        let upstream = upstreamStatus.map { (500 ..< 600).contains($0) } ?? false
         let detail = (body["detail"] as? String ?? "").lowercased()
         let timedOut = detail.contains("timed out") || detail.contains("timeout")
         return (upstream, timedOut)
@@ -411,6 +415,7 @@ final class ScorecardImportViewModel {
             layout = .full
         }
 
+        clearHiddenHoles()
         pars = (0 ..< holeCount).map { parByHole[holeNumber(at: $0)] }
 
         // Which row is me.
@@ -473,6 +478,7 @@ final class ScorecardImportViewModel {
     // MARK: - Manual entry
 
     func startManual() {
+        clearHiddenHoles()
         layout = .full
         pars = Array(repeating: nil, count: 18)
         seats = [blankSeat(isMe: true)]
@@ -493,6 +499,7 @@ final class ScorecardImportViewModel {
     }
 
     func startOver() {
+        clearHiddenHoles()
         phase = .pick
         staged = []
         thumbnails = []
@@ -502,28 +509,44 @@ final class ScorecardImportViewModel {
 
     // MARK: - Editing
 
-    /// Switches 18 ↔ front 9 ↔ back 9, keeping every score whose hole
-    /// survives the change.
+    /// Values by hole number that the current layout doesn't show, so
+    /// 18 → back 9 → 18 gives the front nine back instead of blanking it.
+    private var hiddenPars: [Int: Int?] = [:]
+    private var hiddenScores: [UUID: [Int: Int?]] = [:]
+    private var hiddenUncertain: [UUID: Set<Int>] = [:]
+
+    private func clearHiddenHoles() {
+        hiddenPars = [:]
+        hiddenScores = [:]
+        hiddenUncertain = [:]
+    }
+
+    /// Switches 18 ↔ front 9 ↔ back 9 without losing anything: holes the new
+    /// layout hides are kept aside and come back when it shows them again.
     func setLayout(_ newLayout: ImportHoleLayout) {
         guard newLayout != layout else { return }
-        let oldStart = layout.startingHole
-        let oldPars = pars
-        let oldSeats = seats
+        // Stash every visible value by hole number (edits and clears included).
+        for column in pars.indices { hiddenPars[holeNumber(at: column)] = .some(pars[column]) }
+        for seat in seats {
+            var byHole = hiddenScores[seat.id] ?? [:]
+            var unsure = hiddenUncertain[seat.id] ?? []
+            for column in seat.scores.indices {
+                let hole = holeNumber(at: column)
+                byHole[hole] = .some(seat.scores[column])
+                if seat.uncertain.contains(column) { unsure.insert(hole) } else { unsure.remove(hole) }
+            }
+            hiddenScores[seat.id] = byHole
+            hiddenUncertain[seat.id] = unsure
+        }
         layout = newLayout
 
-        func carry<T>(_ values: [T?], _ column: Int) -> T? {
-            let hole = holeNumber(at: column)
-            let oldIndex = hole - oldStart
-            return values.indices.contains(oldIndex) ? values[oldIndex] : nil
-        }
-
-        pars = (0 ..< holeCount).map { carry(oldPars, $0) }
-        seats = oldSeats.map { seat in
+        pars = (0 ..< holeCount).map { hiddenPars[holeNumber(at: $0)] ?? nil }
+        seats = seats.map { seat in
             var copy = seat
-            copy.scores = (0 ..< holeCount).map { carry(seat.scores, $0) }
-            copy.uncertain = Set((0 ..< holeCount).filter { column in
-                seat.uncertain.contains(holeNumber(at: column) - oldStart)
-            })
+            let byHole = hiddenScores[seat.id] ?? [:]
+            let unsure = hiddenUncertain[seat.id] ?? []
+            copy.scores = (0 ..< holeCount).map { byHole[holeNumber(at: $0)] ?? nil }
+            copy.uncertain = Set((0 ..< holeCount).filter { unsure.contains(holeNumber(at: $0)) })
             copy.printedTotal = nil
             return copy
         }

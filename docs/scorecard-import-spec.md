@@ -18,7 +18,7 @@ The AI key lives only on the server. The app never calls a model directly.
 - Body: raw JPEG bytes, `Content-Type: image/jpeg`. This is the same pattern as `POST /me/avatar`.
 - Size: the client downscales to at most 2400 px on the long edge at quality 0.8, usually 300 KB–1 MB. Reject anything over **6 MB** with 413.
 - One image per request. When the user picks several screenshots (often front 9 and back 9), the app sends one request per image in parallel and merges the results by hole number and player name.
-- Client timeout is 60 s. Keep the model call well under that.
+- Client timeout is 180 s. Paper cards take about 55 s, so the gateway timeout must allow at least that.
 - Don't store the image. Read it, discard it, and return JSON.
 
 ## Response (200)
