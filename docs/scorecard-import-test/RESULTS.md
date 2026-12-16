@@ -278,3 +278,25 @@ saved the T/A/N/E 502.
   should be 400 "That file isn't an image."
 - App Store 2.1.1 (build 52) was already submitted before this server
   change landed.
+
+### Same day, later — re-check after the per-request budget fix (#714)
+
+- Server owner found the morning's 73.6 s Chester read was two
+  attempts (read + retry), each with its own timeout, so the true
+  worst case was double the constant — and past the 60 s lifetime.
+  #714 makes the timeout a per-request budget (50 s against the
+  60 s lifetime, no retry started when too little time remains),
+  and maps a gateway 400 to 422 instead of 502.
+- Live re-check:
+  - Non-image upload: **422 `reason:"not_a_scorecard"`** in 1.4 s
+    (was 502 `upstream:400`). The app treats any 422 as unreadable
+    and shows the server message, so the new reason is fine.
+  - `tane-cropped-card.jpg`: **clean 502 `detail:"the gateway timed
+    out"` at 40.6 s** (was bare 504 at 60.3 s). The app shows "The
+    reader took too long on that photo…" with manual entry.
+  - `chester-cropped-card.jpg`: intermittent — one attempt still
+    **504 `FUNCTION_INVOCATION_TIMEOUT` at 60.2 s**, the next a
+    clean **422 `unreadable` at 38.9 s**. So Chester's retry path
+    can still overrun the budget sometimes; when it does, the app
+    shows the generic "reader didn't answer" retry screen.
+  - Griffith screenshot: 200 in 23.0 s, unaffected.
