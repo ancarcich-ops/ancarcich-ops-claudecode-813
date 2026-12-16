@@ -255,3 +255,26 @@ saved the T/A/N/E 502.
 - Fixed: tapping a score cell selects its digits, so one Delete clears it.
 - Blank holes still block SAVE ("N scores missing"); the note under the grid says so.
 - Still open on the server: paper cards hit the gateway timeout at about 40 s (they need about 55 s). A non-image upload returns 502 `upstream:400` instead of 400.
+
+## 2026-12-16 — server sets gateway 55 s / function 60 s; paper cards still miss
+
+- Server now declares both numbers together (gateway waits 55 s,
+  function `maxDuration` 60 s), with a test holding gateway timeout
+  below the declared function lifetime.
+- Live verification after that change:
+  - `chester-cropped-card.jpg`: first attempt 422 `unreadable` at
+    73.6 s; second attempt **504 `FUNCTION_INVOCATION_TIMEOUT` at
+    60.3 s** (plain-text Vercel body, no `detail`/`reason` fields).
+  - `tane-cropped-card.jpg`: **504 at 60.3 s**, same timeout body.
+- So the 60 s function limit is live, but paper reads measured
+  54.9–70.3 s on 2026-12-12 and can exceed 60 s, and no clean 502
+  `detail:"the gateway timed out"` came back before the function was
+  killed. Paper cards still cannot be relied on; a slower read is
+  killed by the platform, not by the gateway handler.
+- Screenshots unaffected: Griffith `griffith-18birdies.png` 200 in
+  23.9 s.
+- Non-image upload still 502 `gateway_error`,
+  `detail:"the gateway returned HTTP 400"`, `upstream:400` (2.0 s) —
+  should be 400 "That file isn't an image."
+- App Store 2.1.1 (build 52) was already submitted before this server
+  change landed.
