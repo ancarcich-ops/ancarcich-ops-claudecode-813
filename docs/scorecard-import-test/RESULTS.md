@@ -300,3 +300,24 @@ saved the T/A/N/E 502.
     can still overrun the budget sometimes; when it does, the app
     shows the generic "reader didn't answer" retry screen.
   - Griffith screenshot: 200 in 23.0 s, unaffected.
+
+### Same day, final — body-arrival clock merged (144c5dd)
+
+- Server fix: the budget clock keeps running while the response
+  body arrives, instead of stopping at the headers, so an overrun
+  returns a clean 502 inside the 50 s budget instead of a bare 504.
+- Live re-check, all as predicted:
+  - `chester-cropped-card.jpg` twice: clean 502 `gateway timed out`
+    at 40.6 s, then 422 `unreadable` at 38.2 s. No bare 504.
+  - `tane-cropped-card.jpg`: clean 502 at 50.2 s (the full budget).
+  - Griffith screenshot: 200 in 21.1 s.
+  - Non-image upload: 422 `not_a_scorecard` in 1.1 s.
+- Paper cards that genuinely need 55–70 s still cannot succeed
+  inside a 60 s function lifetime; they now fail cleanly with the
+  timeout message and manual entry. Closing that gap needs a
+  longer-lived plan or a faster read (client crop).
+- Lesson recorded by the server owner: a first regression test
+  passed against the very bug it targeted (a hang in Node exits 0).
+  Caught only by reintroducing the bug to watch the test fail —
+  for anything time-related, a test never seen to fail hasn't been
+  shown to work.
