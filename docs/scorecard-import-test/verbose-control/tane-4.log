@@ -1,0 +1,7 @@
+HTTP 502 in 50.9s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out",
+  "build": "19baf46"
+}

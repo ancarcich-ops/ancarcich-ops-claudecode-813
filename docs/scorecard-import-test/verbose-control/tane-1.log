@@ -1,0 +1,8 @@
+HTTP 422 in 39.5s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "19baf46"
+}

@@ -1,0 +1,21 @@
+HTTP 200 in 49.9s
+format field: 'verbose'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[INFO] T uncertain: flagged holes: [3]
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[INFO] N uncertain: flagged holes: [1, 11, 13]
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Par values for holes 10 and 12 are printed as alternate figures (4/5 and 5/4); set to null due to ambiguity.; Player row labeled 'E' has no OUT/IN/TOT totals printed on the card; total left null.; Some handwritten scores are circled or overwritten (e.g., T hole 3, N holes 1, 11, 13), marked uncertain.; Additional handwritten rows labeled 'AT' and 'NE' with partial marks (dashes and single digits) appear below the PAR row; unclear what they represent, not included as player scores.; Card corners are torn/cut off at the top, but no score data appears to be missing because of it.; Course name not visible in the photo.
+
+PASS: 0 mismatched checks

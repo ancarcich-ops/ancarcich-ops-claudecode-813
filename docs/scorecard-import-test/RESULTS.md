@@ -376,3 +376,24 @@ every 200 body had `format: "compact"`.
   server could not use, not aborts - the photo-blame case is not proven
   for or against by these runs. The 422s need their raw reason from the
   server to tell "model returned garbage" from "model gave up".
+
+### 2026-12-16 — build 19baf46: compact re-run with 422 detail
+
+Build stamp `19baf46` confirmed on every response. Raw:
+`compact-preview3/`, `verbose-control/`.
+
+- Chester x3 (compact): 422 `unreadable`, **detail "the response was not
+  an object"**, `attempts: 2`, at 43.9 / 42.5 / 40.1 s. The model
+  answers in prose both times; the retry ran and ate the time.
+- T/A/N/E x3 (compact): 200 in 23.4 s, 31.7 s, 49.1 s.
+  **Run 1 had a wrong row**: N holes 14-18 read 5,4,5,6,4, truth
+  4,5,4,5,6 - the row rotated one place, with nothing flagged
+  `uncertain` and N's total still 79 (same digits, same sum). Runs 2
+  and 3 PASS. This is the silent shift keyed output was meant to
+  prevent, and it was keyed.
+- Verbose control, T/A/N/E x4 (parallel): 422 not-an-object attempts 2
+  at 39.5 s; 502 timeout 50.1 s; 200 PASS 49.9 s; 502 timeout 50.9 s.
+  1 of 4 read, PASS.
+- Reading: Chester's 422s are model-side (prose), same cause on verbose,
+  not the expander. Compact reads are 2x faster but one of three
+  successes was silently wrong; verbose's one success was right (n=1).

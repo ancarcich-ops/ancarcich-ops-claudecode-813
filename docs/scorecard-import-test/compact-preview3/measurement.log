@@ -1,0 +1,87 @@
+== chester 1
+HTTP 422 in 43.9s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "19baf46"
+}
+== tane 1
+HTTP 200 in 23.4s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[MISS] N scores: wrong (hole, got, want): [('14', 5, 4), ('15', 4, 5), ('16', 5, 4), ('17', 6, 5), ('18', 4, 6)]
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Course name and date are not visible on this card.; Par values for holes 10 and 12 are printed as dual values (4/5 and 5/4) and could not be resolved; set to null.; Player 'E' has no printed OUT, IN, or TOT totals; totals left null.; Extra handwritten rows labeled 'AT' and 'NE' below PAR row appear to be side-bet or note markers, not transcribed as scores.; Some digits (e.g., T hole 3, N hole 6) have stray marks but were read as clear digits; verify if possible.
+
+FAIL: 1 mismatched checks
+== chester 2
+HTTP 422 in 42.5s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "19baf46"
+}
+== tane 2
+HTTP 200 in 31.7s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Par row shows two values for holes 10 and 12 ('4/5' and '5/4'); could not determine which applies, set to null.; Player 'E' row has no printed OUT/IN/TOT totals.; Two additional rows labeled 'AT' and 'NE' below the PAR row contain sparse marks ('1', '-', circles) that do not appear to be stroke counts; they were not transcribed as player scores.; No course name or date visible on the card.; No player clearly marked as 'me'; all set to false.
+
+PASS: 0 mismatched checks
+== chester 3
+HTTP 422 in 40.1s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "19baf46"
+}
+== tane 3
+HTTP 200 in 49.1s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Course name and date not visible on card; Some par values for holes 10 and 12 appear as '4/5' and '5/4' - ambiguous, set to null; Player E has no printed IN/TOT totals; Circled numbers on some scores (e.g., N's hole1=4, hole11=2/4, A's hole12=3/14) may indicate skins/pars markers but were transcribed as the score value shown; Rows labeled 'AT' and 'NE' below PAR row appear to be press/skins markers, not player scores, and were not included as players; Card edges are torn at top, some yardage/handicap data near torn area may be affected
+
+PASS: 0 mismatched checks
