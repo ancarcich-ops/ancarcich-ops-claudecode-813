@@ -71,6 +71,7 @@ struct MainTabView: View {
     var body: some View {
         ZStack {
             tabsWithBar
+                .sticksReadableWidth()
 
             // A plain overlay (not a fullScreenCover) so the cold-launch
             // splash in ContentView still fades out ON TOP of it.

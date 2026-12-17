@@ -112,6 +112,7 @@ struct CreateMatchView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .bottom, spacing: 0) { footerBar }
+        .sticksReadableWidth()
         .fullScreenCover(isPresented: $showsImport) {
             ScorecardImportView(user: user, session: session) { matchId in
                 showsImport = false

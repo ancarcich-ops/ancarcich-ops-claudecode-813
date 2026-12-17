@@ -67,6 +67,7 @@ struct ScorecardImportView: View {
             guard !items.isEmpty else { return }
             Task { await loadPicked(items) }
         }
+        .sticksReadableWidth()
         .task { await viewModel.bootstrap(session: session) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardShown = true
