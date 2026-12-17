@@ -565,6 +565,17 @@ final class CreateMatchViewModel {
                 seats[index].handicapText = Self.formatHandicap(handicap)
             }
         }
+        // Fallback prefill: if suggest gave no last handicap (or failed
+        // outright), use the profile's computed index so the seat does
+        // not sit at 0 for a player the website preloads.
+        if !isEditing,
+           let index = seats.firstIndex(where: { $0.isMe }),
+           seats[index].handicapText == "0",
+           myLastHandicap == nil,
+           let profile = try? await api.profile(token: token),
+           let computed = profile.profile.computedIndex {
+            seats[index].handicapText = Self.formatHandicap(computed)
+        }
         if let response = await groupList {
             groups = response.groups
         }

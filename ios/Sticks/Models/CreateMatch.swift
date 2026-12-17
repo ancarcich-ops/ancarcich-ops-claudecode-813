@@ -94,6 +94,19 @@ nonisolated struct CourseTeesResponse: Decodable {
 
 /// One row of GET /players/suggest — a recent partner (no query, carries
 /// lastHandicap) or a search hit (?q=, lastHandicap null).
+/// A handicap may arrive as a number or a string ("11.6") — accept
+/// either rather than failing the whole suggest response.
+nonisolated private func flexibleHandicapValue<K: CodingKey>(in container: KeyedDecodingContainer<K>, forKey key: K) -> Double? {
+    if let value = try? container.decode(Double.self, forKey: key) {
+        return value
+    }
+    if let text = try? container.decode(String.self, forKey: key),
+       let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")) {
+        return value
+    }
+    return nil
+}
+
 nonisolated struct PlayerSuggestion: Identifiable, Hashable {
     let userId: String
     let username: String
@@ -106,17 +119,22 @@ nonisolated struct PlayerSuggestion: Identifiable, Hashable {
 
 extension PlayerSuggestion: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case userId, username, displayName, avatarUrl, lastHandicap
+        case userId, id, username, displayName, avatarUrl, lastHandicap
     }
+
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        userId = try container.decode(String.self, forKey: .userId)
+        if let fromUserId = try? container.decodeIfPresent(String.self, forKey: .userId) ?? nil {
+            userId = fromUserId
+        } else {
+            userId = try container.decode(String.self, forKey: .id)
+        }
         username = try container.decodeIfPresent(String.self, forKey: .username) ?? ""
         let name = try container.decodeIfPresent(String.self, forKey: .displayName)
         displayName = name?.isEmpty == false ? name! : username
         avatarUrl = try container.decodeIfPresent(String.self, forKey: .avatarUrl)
-        lastHandicap = try container.decodeIfPresent(Double.self, forKey: .lastHandicap)
+        lastHandicap = flexibleHandicapValue(in: container, forKey: .lastHandicap)
     }
 }
 
@@ -133,7 +151,7 @@ nonisolated struct PlayerSuggestResponse: Decodable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         players = try container.decodeIfPresent([PlayerSuggestion].self, forKey: .players) ?? []
-        myLastHandicap = try container.decodeIfPresent(Double.self, forKey: .myLastHandicap)
+        myLastHandicap = flexibleHandicapValue(in: container, forKey: .myLastHandicap)
     }
 }
 
