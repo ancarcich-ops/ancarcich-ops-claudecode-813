@@ -421,3 +421,11 @@ Metric: wrong cells per successful read.
   all (name/scores/total/isLikelyMe only), so presence-when-false
   could not be confirmed, and with zero wrong reads this batch
   there is no true-positive case either.
+
+### 2026-12-17 — deploy check after #721 (build 01b69f2), no header
+
+One T/A/N/E read, default request (no `x-sticks-format`): 200 in 29.4 s,
+`format: "compact"`, PASS 72/72 cells. `totalMismatch`: T false, A false,
+N false (check ran and passed), E absent (no printed total - correct,
+not checkable). The app never sent the header (no match in `ios/`).
+Raw: `paired-7a3320f/deploy-check-tane.json`.
