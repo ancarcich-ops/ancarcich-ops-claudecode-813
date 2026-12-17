@@ -358,3 +358,21 @@ aborts otherwise). Raw logs: `compact-preview/measurement.log`.
   not the 50 s budget — the same 40 s ceiling seen on 2026-12-14.
 - Accuracy where it answered: no wrong cell (3 of 3 successes PASS).
   Sample is small; this is not yet 144/144 across runs.
+
+### 2026-12-16 — compact re-run after d6a328a (attempt cap = full budget)
+
+Raw: `compact-preview2/measurement.log`. Header `x-sticks-format: compact`;
+every 200 body had `format: "compact"`.
+
+- chester: 502 gateway timed out at **40.2 s**; 422 unreadable 43.0 s;
+  422 unreadable 49.3 s. 0 of 3 read.
+- tane: 200 PASS 25.7 s; 422 unreadable 39.4 s; 200 PASS 23.8 s.
+  2 of 3 read, both cell-perfect.
+- Paper cards: 2 of 6 again. Successful reads got faster (24-26 s, was
+  ~35 s). Failure timings are no longer a single wall (39.4, 40.2, 43.0,
+  49.3 s), but one clean timeout still landed at 40.2 s, so the cap
+  fix may not be live on every instance yet or another 40 s limit exists.
+- Three 422 `unreadable` answers at 39-49 s are model answers that the
+  server could not use, not aborts - the photo-blame case is not proven
+  for or against by these runs. The 422s need their raw reason from the
+  server to tell "model returned garbage" from "model gave up".

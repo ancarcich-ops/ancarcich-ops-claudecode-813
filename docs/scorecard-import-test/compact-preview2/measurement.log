@@ -1,0 +1,71 @@
+== chester 1
+HTTP 502 in 40.2s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out"
+}
+exit=1
+== tane 1
+HTTP 200 in 25.7s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Par row shows ambiguous double values for holes 10 (4/5) and 12 (5/4); recorded as null; Course name not visible in photo; Date not visible in photo; Player row labels are single letters (T, A, N, E) as printed on card, possibly forming a name; transcribed literally; Player E has no printed OUT, IN, or total scores; Additional handwritten rows labeled 'AT' and 'NE' with dashes/numbers appear below PAR row; unclear purpose, not included as player scores
+
+PASS: 0 mismatched checks
+exit=0
+== chester 2
+HTTP 422 in 43.0s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable"
+}
+exit=1
+== tane 2
+HTTP 422 in 39.4s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable"
+}
+exit=1
+== chester 3
+HTTP 422 in 49.3s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable"
+}
+exit=1
+== tane 3
+HTTP 200 in 23.8s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Course name not printed or not visible on this card.; Pars for holes 10 and 12 show two values (e.g. '4/5' and '5/4'); set to null due to ambiguity.; Row 'E' has no OUT/IN/TOT totals printed; left as null.; Extra handwritten rows labeled 'AT' and 'NE' below the PAR row are unclear in purpose (possibly match-play markers) and were not transcribed.; Some circled numbers (e.g. hole 14 for T, hole 13/17 for A, hole 1/11/14 for N) appear to indicate something special (birdies?) but were transcribed as plain scores.
+
+PASS: 0 mismatched checks
+exit=0
