@@ -314,9 +314,11 @@ struct CreateMatchView: View {
                 .kerning(-0.7)
                 .foregroundStyle(Color.sticksInk)
 
-            Text(stepSubtitle)
-                .font(SticksFont.sans(14))
-                .foregroundStyle(Color.sticksMuted)
+            if !stepSubtitle.isEmpty {
+                Text(stepSubtitle)
+                    .font(SticksFont.sans(14))
+                    .foregroundStyle(Color.sticksMuted)
+            }
 
             if step == .round, !viewModel.isEditing, !isTournamentBound {
                 tournamentNote
@@ -391,7 +393,7 @@ struct CreateMatchView: View {
         case .round:
             return viewModel.isEditing
                 ? "Adjust the details — nothing changes until you save."
-                : "Course, tee time, and format."
+                : ""
         case .players:
             return "Seat your group and set handicaps."
         case .sideGames:
