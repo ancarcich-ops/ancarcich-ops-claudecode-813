@@ -39,10 +39,17 @@ struct GroupFeedView: View {
         .toolbarBackground(Color.sticksBg, for: .navigationBar)
         .tint(Color.sticksGreen)
         .task {
-            await viewModel.load(session: session)
+            await viewModel.load(session: session, group: group.id)
         }
         .onDisappear { copyResetTask?.cancel() }
     }
+
+    // The load is scoped server-side (?group=<id>, as on Home): the
+    // default feed is capped at the 50 most recent rounds overall, so
+    // filtering that locally emptied this feed whenever the group's
+    // posted rounds fell outside the newest 50. The server's scoped
+    // set is "posted here OR involving a member"; the filter below
+    // then narrows it to rounds posted to this group.
 
     // MARK: - Filtering
 
@@ -191,7 +198,7 @@ struct GroupFeedView: View {
             .padding(.bottom, 32)
         }
         .refreshable {
-            await viewModel.load(session: session)
+            await viewModel.load(session: session, group: group.id)
         }
     }
 
@@ -260,7 +267,7 @@ struct GroupFeedView: View {
                 .foregroundStyle(Color.sticksInk)
                 .padding(.horizontal, 40)
             Button {
-                Task { await viewModel.load(session: session) }
+                Task { await viewModel.load(session: session, group: group.id) }
             } label: {
                 Text("Try Again")
                     .font(SticksFont.sans(15, weight: .semibold))
