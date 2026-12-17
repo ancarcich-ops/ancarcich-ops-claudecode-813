@@ -1,0 +1,53 @@
+== chester compact 1
+HTTP 422 in 43.0s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "7a3320f"
+}
+== chester compact 2
+HTTP 422 in 43.9s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "7a3320f"
+}
+== chester compact 3
+HTTP 422 in 43.9s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "7a3320f"
+}
+== chester verbose 1
+HTTP 422 in 42.4s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "7a3320f"
+}
+== chester verbose 2
+HTTP 422 in 41.5s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "7a3320f"
+}
+== chester verbose 3
+HTTP 502 in 50.2s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out",
+  "build": "7a3320f"
+}

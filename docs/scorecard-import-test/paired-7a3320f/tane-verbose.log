@@ -1,0 +1,49 @@
+== tane verbose 1
+HTTP 422 in 38.3s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable",
+  "detail": "the response was not an object",
+  "attempts": 2,
+  "build": "7a3320f"
+}
+== tane verbose 2
+HTTP 502 in 50.1s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out",
+  "build": "7a3320f"
+}
+== tane verbose 3
+HTTP 502 in 50.1s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out",
+  "build": "7a3320f"
+}
+== tane verbose 4
+HTTP 502 in 50.1s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out",
+  "build": "7a3320f"
+}
+== tane verbose 5
+HTTP 502 in 50.1s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out",
+  "build": "7a3320f"
+}
+== tane verbose 6
+HTTP 502 in 50.1s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out",
+  "build": "7a3320f"
+}

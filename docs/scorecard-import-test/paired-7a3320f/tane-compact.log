@@ -1,0 +1,120 @@
+== tane compact 1
+HTTP 200 in 22.2s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Par row shows split values '4/5' for hole 10 and '5/4' for hole 12; unable to determine single par, set to null; Player 'E' row has no OUT, IN, or TOT printed/handwritten; Player names appear as single letters T, A, N, E on the card; transcribed as printed; Additional handwritten rows labeled 'AT' and 'NE' below the PAR row appear to be notes or side-game markers, not standard scores, and were not included as player data; Course name and date are not visible in the photo; Some score cells have circled numbers (e.g., N hole1=4, A hole13=3, N hole11=2) indicating special markings (likely birdies), but values were transcribed as the number shown
+
+PASS: 0 mismatched checks
+== tane compact 2
+HTTP 200 in 37.5s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Par row for holes 10 and 12 printed as split values (e.g. '4/5'), ambiguous which par applies; recorded as null.; No course name printed on the visible scorecard.; No date printed on the visible scorecard.; Row 'E' has no OUT, IN, or TOT totals printed.; Circled scores (e.g. (4), (3), (2)) likely indicate handicap-stroke-adjusted holes; the raw circled number was transcribed as the stroke value.; Additional handwritten rows labeled 'AT' and 'NE' with dashes and occasional '1's appear below the PAR row; these do not match standard hole:score format and were not included as player scores.; Hole 3 score for player T has a stray dot/mark next to the '4'; interpreted as 4.
+
+PASS: 0 mismatched checks
+== tane compact 3
+HTTP 200 in 31.8s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Par row shows alternate values '4/5' for hole 10 and '5/4' for hole 12; recorded as null due to ambiguity; Player 'E' has no OUT, IN, or total printed on the card; Two additional handwritten rows labeled 'AT' and 'NE' below the PAR row contain marks (dashes, circled numbers) of unclear meaning and were not transcribed; Card edges are torn/worn at the top, though main score grid appears intact; Row labels read as single letters T, A, N, E - transcribed as printed; actual player names unknown
+
+PASS: 0 mismatched checks
+== tane compact 4
+HTTP 200 in 21.7s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Par row for holes 10 and 12 shows two values ('4/5' and '5/4'); unclear which applies, set to null.; Player names are single letters (T, A, N, E) as printed on the card; full names not legible.; Row E has no OUT, IN, or TOT totals printed.; Some circled scores (e.g., hole1 for N, hole11/13 for others) may indicate special markings (birdies?) but were transcribed as plain numbers.; Card is creased/torn at top edge, slightly affecting legibility near hole 1 and hole 18 labels.
+
+PASS: 0 mismatched checks
+== tane compact 5
+HTTP 200 in 30.3s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Hole 10 and 12 par values are printed as dual numbers (4/5 and 5/4), likely men's/women's split par; set to null due to ambiguity; Course name not visible in photo; Date not visible in photo; Player E has no OUT/IN/TOT printed; Extra handwritten rows labeled 'AT' and 'NE' below PAR do not match standard scorecard fields (possibly stroke allocation or stableford marks) and were not transcribed; Some scores (e.g., T hole14, A hole13/17, N hole11/14) are circled in the original, indicating birdies or similar; circling not represented in JSON
+
+PASS: 0 mismatched checks
+== tane compact 6
+HTTP 200 in 35.4s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Hole 10 and hole 12 par values are printed as '4/5' and '5/4' respectively (possibly differing men's/women's par) — could not determine a single value, so marked null.; Player 'E' row has no printed OUT/IN/TOT totals.; Course name is not visible in the photographed portion of the card.; An additional annotation row labeled 'AT'/'NE' with scattered numbers (1, -, 0, etc.) appears below the PAR row; its meaning is unclear and was not included as player scores.; Several scores have circled numbers (e.g., birdies) — transcribed as plain digits since circling does not change the value.
+
+PASS: 0 mismatched checks

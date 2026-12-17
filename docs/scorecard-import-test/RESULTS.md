@@ -397,3 +397,27 @@ Build stamp `19baf46` confirmed on every response. Raw:
 - Reading: Chester's 422s are model-side (prose), same cause on verbose,
   not the expander. Compact reads are 2x faster but one of three
   successes was silently wrong; verbose's one success was right (n=1).
+
+### 2026-12-17 — paired accuracy runs, build 7a3320f
+
+Raw: `paired-7a3320f/` (tane-compact.log, tane-verbose.log, chester.log).
+Build `7a3320f` confirmed live before running. Sequential runs.
+Metric: wrong cells per successful read.
+
+- T/A/N/E compact x6: 6/6 HTTP 200, format "compact", all PASS
+  cell-by-cell (72 cells each, 432 total, 0 wrong). Times:
+  22.2, 37.5, 31.8, 21.7, 30.3, 35.4 s.
+- T/A/N/E verbose x6: 0/6 succeeded - no accuracy rate is computable.
+  1x 422 "the response was not an object", attempts 2, 38.3 s;
+  5x 502 "the gateway timed out" at 50.1 s.
+- Chester compact x3: 0/3 - all 422 "the response was not an object",
+  attempts 2, 43.0-43.9 s. Chester verbose x3: 0/3 - 2x same 422
+  (41.5, 42.4 s), 1x 502 timeout 50.2 s.
+- No shifted row in any successful read this batch. The earlier
+  19baf46 compact shift (N holes 14-18) did not recur in 6 reads.
+- totalMismatch: never fired. No mismatch warning in any of the 6
+  correct compact reads (no false positives observed). Note the
+  player objects in these responses carry no totalMismatch key at
+  all (name/scores/total/isLikelyMe only), so presence-when-false
+  could not be confirmed, and with zero wrong reads this batch
+  there is no true-positive case either.
