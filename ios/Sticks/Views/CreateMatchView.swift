@@ -362,7 +362,7 @@ struct CreateMatchView: View {
             showsImport = true
         } label: {
             (
-                Text("Looking to import a round? ")
+                Text("Looking to log a round you've already played? ")
                     .foregroundStyle(Color.sticksMuted)
                 + Text("Click here →")
                     .foregroundStyle(Color.sticksGreen)
