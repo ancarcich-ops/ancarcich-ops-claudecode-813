@@ -320,53 +320,10 @@ struct CreateMatchView: View {
 
             if step == .round, !viewModel.isEditing, !isTournamentBound {
                 tournamentNote
+                importNote
+                    .tutorialAnchor(TutorialAnchor.createImport, scrollable: true)
             }
         }
-    }
-
-    /// "Already played?" — opens the screenshot import, which saves a
-    /// finished round on its own and hands the id back here.
-    private var importCard: some View {
-        Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            showsImport = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "text.viewfinder")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.sticksGreen)
-                    .frame(width: 38, height: 38)
-                    .background(Color.sticksGreen.opacity(0.1))
-                    .clipShape(.rect(cornerRadius: 10))
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Already played?")
-                        .font(SticksFont.sans(14.5, weight: .bold))
-                        .foregroundStyle(Color.sticksInk)
-                    Text("Import a scorecard screenshot from 18Birdies, Arccos, another app, or a paper scorecard.")
-                        .font(SticksFont.sans(12.5))
-                        .foregroundStyle(Color.sticksMuted)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 4)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.sticksFaint)
-            }
-            .padding(12)
-            .background(Color.sticksCard)
-            .clipShape(.rect(cornerRadius: 14))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(Color.sticksHairline, lineWidth: 1)
-            )
-            .contentShape(.rect)
-        }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityLabel("Import a round from a scorecard screenshot")
     }
 
     /// The web's note under the intro copy: "Stringing rounds together
@@ -395,6 +352,30 @@ struct CreateMatchView: View {
         .padding(.top, 2)
         .accessibilityLabel("Start a tournament instead")
         .accessibilityHint("Closes this form and opens tournaments")
+    }
+
+    /// "Looking to import? Click here →" — sits under the tournament
+    /// note and opens the screenshot import.
+    private var importNote: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            showsImport = true
+        } label: {
+            (
+                Text("Looking to import a round? ")
+                    .foregroundStyle(Color.sticksMuted)
+                + Text("Click here →")
+                    .foregroundStyle(Color.sticksGreen)
+                    .underline()
+            )
+            .font(SticksFont.sans(13))
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Import a round from a scorecard screenshot")
+        .accessibilityHint("Opens the scorecard import")
     }
 
     private var stepTitle: String {
@@ -435,14 +416,6 @@ struct CreateMatchView: View {
             courseGroup
 
             templateSection
-
-            // Import sits below the saved setups, not at the top: setting
-            // up a new round is this page's job, importing a finished
-            // one is the secondary path.
-            if !viewModel.isEditing, !isTournamentBound {
-                importCard
-                    .tutorialAnchor(TutorialAnchor.createImport, scrollable: true)
-            }
 
             if viewModel.roundStage >= 1 {
                 teeHolesGroup
@@ -1105,9 +1078,22 @@ struct CreateMatchView: View {
         .accessibilityLabel("Find courses near me")
     }
 
+    /// With nothing typed the list is the "near me" set: show only the
+    /// three closest so the saved setups and the rest of the page stay
+    /// on screen. Typing a query shows the usual search results.
+    private var visibleCourseResults: [CourseResult] {
+        if viewModel.courseQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+            let nearest = viewModel.courseResults.sorted {
+                ($0.distanceMi ?? .greatestFiniteMagnitude) < ($1.distanceMi ?? .greatestFiniteMagnitude)
+            }
+            return Array(nearest.prefix(3))
+        }
+        return Array(viewModel.courseResults.prefix(8))
+    }
+
     private var courseResultsCard: some View {
         VStack(spacing: 0) {
-            ForEach(Array(viewModel.courseResults.prefix(8).enumerated()), id: \.element.id) { index, course in
+            ForEach(Array(visibleCourseResults.enumerated()), id: \.element.id) { index, course in
                 if index > 0 {
                     Rectangle().fill(Color.sticksHairline).frame(height: 1)
                 }
