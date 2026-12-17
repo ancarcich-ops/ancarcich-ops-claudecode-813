@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -119,10 +120,15 @@ def main():
                     help="miss for machine-legible fixtures (default), info for handwritten")
     ap.add_argument("--image", default=IMAGE, help="scorecard image (default: clean fixture)")
     ap.add_argument("--truth", default=TRUTH, help="ground-truth JSON (default: clean fixture)")
+    ap.add_argument("--response-out", default="", help="save raw response body to this path")
     args = ap.parse_args()
     token = load_token(args.token)
+    started = time.monotonic()
     status, body = post(token, args.endpoint, args.image)
-    print(f"HTTP {status}")
+    print(f"HTTP {status} in {time.monotonic() - started:.1f}s")
+    out = args.response_out
+    if out:
+        open(out, "w").write(body)
     try:
         payload = json.loads(body)
     except json.JSONDecodeError:

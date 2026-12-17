@@ -321,3 +321,23 @@ saved the T/A/N/E 502.
   Caught only by reintroducing the bug to watch the test fail —
   for anything time-related, a test never seen to fail hasn't been
   shown to work.
+
+### Same day, later — compact-format measurement blocked by preview protection
+
+- Ran the harness against the #717 preview
+  (`sticks-app-git-claude-golfbert-414b74-...vercel.app/api/mobile/imports/scorecard`):
+  every request returned HTTP 200 HTML in under a second — the Vercel
+  SSO login page, after urllib followed the 302. No fixture reached the
+  API, so no timing or accuracy measurement exists yet.
+- `curl -i` confirms it: the preview answers 302 to
+  `vercel.com/sso-api` ("Protected by Vercel Authentication") for both
+  GET and POST. Production (`sticks-golf.vercel.app`) is unaffected and
+  still answers the non-image probe with 422 `not_a_scorecard`.
+- Needed to measure: the preview protection turned off for that
+  deployment, or a protection-bypass secret to send as
+  `x-vercel-protection-bypass`. Once either exists, run:
+  `check_import.py --endpoint <preview>/api/mobile/imports/scorecard`
+  on chester/tane cropped cards (3 runs each, `--uncertain info`),
+  Griffith (1 run), and a non-image probe.
+- Harness now prints elapsed seconds and can save the raw response
+  (`--response-out`).
