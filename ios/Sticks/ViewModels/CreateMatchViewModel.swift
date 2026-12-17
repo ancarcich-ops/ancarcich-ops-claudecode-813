@@ -307,6 +307,10 @@ final class CreateMatchViewModel {
     private(set) var playerResults: [PlayerSuggestion] = []
     private(set) var isSearchingPlayers = false
     private(set) var myLastHandicap: Double?
+    /// The caller's current Sticks index (the profile's computed
+    /// index — "STICKS INDEX" in Settings). This is the default for
+    /// the "you" seat, ahead of last-played or a saved setup's value.
+    private(set) var myCurrentIndex: Double?
 
     // MARK: Side games / group
 
@@ -553,28 +557,27 @@ final class CreateMatchViewModel {
         // edit mode never shows template chips. A failed or empty fetch
         // leaves the list empty, which the Round step renders as nothing.
         async let templates: [RoundTemplate]? = isEditing ? nil : try? api.roundTemplates(token: token)
+        // The account's current Sticks index — fetched alongside the
+        // rest so the "you" seat can default to it (see below).
+        async let profileFetch: ProfileResponse? = isEditing ? nil : try? api.profile(token: token)
 
         if let response = await suggest {
             recentPartners = response.players
             myLastHandicap = response.myLastHandicap
-            // Never overwrite a real prefilled handicap in edit mode.
-            if !isEditing,
-               let handicap = response.myLastHandicap,
-               let index = seats.firstIndex(where: { $0.isMe }),
-               seats[index].handicapText == "0" {
-                seats[index].handicapText = Self.formatHandicap(handicap)
-            }
         }
-        // Fallback prefill: if suggest gave no last handicap (or failed
-        // outright), use the profile's computed index so the seat does
-        // not sit at 0 for a player the website preloads.
+        if let response = await profileFetch {
+            myCurrentIndex = response.profile.computedIndex
+        }
+        // The "you" seat defaults to the current Sticks index linked
+        // to the account — NOT the handicap from the last round
+        // played. Last-played is only the fallback when the profile
+        // has no computed index yet ("pending" in Settings). Edit
+        // mode keeps the round's own stored handicaps, untouched.
         if !isEditing,
+           let handicap = myCurrentIndex ?? myLastHandicap,
            let index = seats.firstIndex(where: { $0.isMe }),
-           seats[index].handicapText == "0",
-           myLastHandicap == nil,
-           let profile = try? await api.profile(token: token),
-           let computed = profile.profile.computedIndex {
-            seats[index].handicapText = Self.formatHandicap(computed)
+           seats[index].handicapText == "0" {
+            seats[index].handicapText = Self.formatHandicap(handicap)
         }
         if let response = await groupList {
             groups = response.groups
@@ -757,6 +760,15 @@ final class CreateMatchViewModel {
            !handicap.isEmpty,
            let index = seats.firstIndex(where: { $0.isMe }) {
             seats[index].handicapText = handicap
+        }
+        // A saved setup's handicap is the index as it was when the
+        // setup was saved — the account's current Sticks index
+        // always wins for the "you" seat. (Bootstrap awaits the
+        // profile before the template chips appear, so the current
+        // index is known by the time a template can be tapped.)
+        if let current = myCurrentIndex,
+           let index = seats.firstIndex(where: { $0.isMe }) {
+            seats[index].handicapText = Self.formatHandicap(current)
         }
 
         // Named side games apply directly (sanitized against the now-

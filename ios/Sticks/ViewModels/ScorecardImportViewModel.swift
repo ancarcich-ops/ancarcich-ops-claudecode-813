@@ -157,9 +157,17 @@ final class ScorecardImportViewModel {
 
     func bootstrap(session: SessionStore) async {
         guard let token = session.token else { return }
-        if let response = try? await api.suggestPlayers(query: nil, token: token),
-           let handicap = response.myLastHandicap {
-            myHandicap = handicap
+        async let suggest = try? api.suggestPlayers(query: nil, token: token)
+        async let profile = try? api.profile(token: token)
+        let profileResponse = await profile
+        let suggestResponse = await suggest
+        // Default my handicap to the current Sticks index on the
+        // account, ahead of the last-played value (fallback only,
+        // for accounts whose index is still "pending").
+        if let current = profileResponse?.profile.computedIndex {
+            myHandicap = current
+        } else if let last = suggestResponse?.myLastHandicap {
+            myHandicap = last
         }
     }
 
