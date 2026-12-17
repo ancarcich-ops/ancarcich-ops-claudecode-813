@@ -125,15 +125,15 @@ extension PlayerSuggestion: Decodable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let fromUserId = try? container.decodeIfPresent(String.self, forKey: .userId) ?? nil {
-            userId = fromUserId
-        } else {
-            userId = try container.decode(String.self, forKey: .id)
-        }
-        username = try container.decodeIfPresent(String.self, forKey: .username) ?? ""
-        let name = try container.decodeIfPresent(String.self, forKey: .displayName)
+        // Never throw for a malformed row: one odd partner must not
+        // take down the whole response (and with it myLastHandicap).
+        let fromUserId = (try? container.decodeIfPresent(String.self, forKey: .userId)) ?? nil
+        let fromId = (try? container.decodeIfPresent(String.self, forKey: .id)) ?? nil
+        username = (try? container.decodeIfPresent(String.self, forKey: .username)) ?? nil ?? ""
+        userId = fromUserId ?? fromId ?? username
+        let name = (try? container.decodeIfPresent(String.self, forKey: .displayName)) ?? nil
         displayName = name?.isEmpty == false ? name! : username
-        avatarUrl = try container.decodeIfPresent(String.self, forKey: .avatarUrl)
+        avatarUrl = (try? container.decodeIfPresent(String.self, forKey: .avatarUrl)) ?? nil
         lastHandicap = flexibleHandicapValue(in: container, forKey: .lastHandicap)
     }
 }
