@@ -74,6 +74,12 @@ extension RoundTemplate: Decodable {
         scoringMode = string(.scoringMode)
         startingHole = int(.startingHole) ?? int(.startHole)
 
+        // The server nests the party under `players` — the template
+        // owner's handicap (and the count) live on that array, not in
+        // top-level fields. Verified live: players[0].handicap is a
+        // string ("11.1") and there is no top-level handicap at all.
+        let party = (try? container.decodeIfPresent([TemplatePlayer].self, forKey: .players)) ?? nil
+
         // The handicap is a string per the wire — but if a number
         // shows up, format it rather than dropping the field.
         if let text = string(.handicap) {
@@ -81,10 +87,10 @@ extension RoundTemplate: Decodable {
         } else if let number = (try? container.decodeIfPresent(Double.self, forKey: .handicap)) ?? nil {
             handicap = Self.formatHandicap(number)
         } else {
-            handicap = nil
+            handicap = party?.first?.handicap
         }
 
-        playerCount = int(.playerCount) ?? int(.players)
+        playerCount = int(.playerCount) ?? party?.count
 
         // sideGames may be a KIND LIST or a bare count depending on the
         // shape — read it as an array first, then as a number.
@@ -106,6 +112,28 @@ extension RoundTemplate: Decodable {
             return String(Int(rounded))
         }
         return String(format: "%.1f", rounded)
+    }
+
+    /// One entry of the wire `players` array — only the handicap is
+    /// read, tolerantly (string or number), so one odd row never
+    /// sinks the template.
+    private struct TemplatePlayer: Decodable {
+        let handicap: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case handicap
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            if let text = (try? container.decodeIfPresent(String.self, forKey: .handicap)) ?? nil {
+                handicap = text
+            } else if let number = (try? container.decodeIfPresent(Double.self, forKey: .handicap)) ?? nil {
+                handicap = RoundTemplate.formatHandicap(number)
+            } else {
+                handicap = nil
+            }
+        }
     }
 
     /// ISO8601 with or without fractional seconds.

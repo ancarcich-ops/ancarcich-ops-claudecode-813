@@ -43,10 +43,24 @@ extension UserProfile: Decodable {
             ghin = nil
         }
         avatarUrl = try container.decodeIfPresent(String.self, forKey: .avatarUrl)
-        targetIndex = try container.decodeIfPresent(Double.self, forKey: .targetIndex)
-        computedIndex = try container.decodeIfPresent(Double.self, forKey: .computedIndex)
+        // Indexes may arrive as strings ("11.1") — a strict Double
+        // decode would throw and sink the whole profile, fallback
+        // prefill included. Accept either shape.
+        targetIndex = Self.flexibleDouble(in: container, forKey: .targetIndex)
+        computedIndex = Self.flexibleDouble(in: container, forKey: .computedIndex)
         indexFromRounds = try container.decodeIfPresent(Int.self, forKey: .indexFromRounds) ?? 0
         totalRounds = try container.decodeIfPresent(Int.self, forKey: .totalRounds) ?? 0
+    }
+
+    private static func flexibleDouble<K: CodingKey>(in container: KeyedDecodingContainer<K>, forKey key: K) -> Double? {
+        if let value = (try? container.decodeIfPresent(Double.self, forKey: key)) ?? nil {
+            return value
+        }
+        if let text = (try? container.decodeIfPresent(String.self, forKey: key)) ?? nil,
+           let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")) {
+            return value
+        }
+        return nil
     }
 }
 
