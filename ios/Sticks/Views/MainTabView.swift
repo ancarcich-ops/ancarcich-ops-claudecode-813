@@ -62,6 +62,10 @@ struct MainTabView: View {
     // by this persisted flag. Settings can reset it to replay the flow.
     @AppStorage("sticks.welcomed.v1") private var welcomed: Bool = false
 
+    // Soft update nudge — checked once per launch (see
+    // UpdateCheckService); never in the screenshot-capture scenario.
+    @State private var updateChecker = UpdateCheckService.shared
+
     private var chrome: TabChrome { .shared }
 
     var body: some View {
@@ -99,6 +103,11 @@ struct MainTabView: View {
         .onChange(of: welcomed) { _, isWelcomed in
             TutorialCenter.shared.isSuspended = !isWelcomed || Self.isCaptureScenario
             requestTutorials()
+        }
+        .task {
+            if !Self.isCaptureScenario {
+                await updateChecker.check()
+            }
         }
         .onChange(of: selection) { _, _ in
             requestTutorials()
@@ -171,9 +180,21 @@ struct MainTabView: View {
         // The persistent bar — a safe-area inset so every screen's
         // scroll content (roots AND pushed screens) is inset above it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !chrome.hidesTabBar {
-                SticksTabBar(selection: $selection)
+            VStack(spacing: 0) {
+                if !chrome.hidesTabBar, !Self.isCaptureScenario,
+                   let availableVersion = updateChecker.availableVersion {
+                    UpdateBannerView(
+                        version: availableVersion,
+                        storeURL: updateChecker.storeURL,
+                        onDismiss: { updateChecker.dismiss() }
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                if !chrome.hidesTabBar {
+                    SticksTabBar(selection: $selection)
+                }
             }
+            .animation(.easeOut(duration: 0.28), value: updateChecker.availableVersion)
         }
         // Slice 13: hidden tabs stay mounted, so an open GPS screen on a
         // match with NO active round would keep foreground location
