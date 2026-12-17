@@ -341,3 +341,20 @@ saved the T/A/N/E 502.
   Griffith (1 run), and a non-image probe.
 - Harness now prints elapsed seconds and can save the raw response
   (`--response-out`).
+
+### 2026-12-16 — compact format measured (abb42bb, header `x-sticks-format: compact`)
+
+Every 200 body carried `format: "compact"` (checked by the harness, which
+aborts otherwise). Raw logs: `compact-preview/measurement.log`.
+
+- Non-image: 422 in 2.7 s (was ~1.1 s).
+- Griffith screenshot: 200 in **10.3 s**, PASS, all cells match
+  (was 21-24 s on verbose) — the saving on a screenshot is real, ~55%.
+- T/A/N/E: 200 in 35.4 s PASS, 200 in 34.6 s PASS, then 502 gateway
+  timeout at 40.1 s. 2 of 3 read, both cell-perfect.
+- Chester: 502 at 40.1 s, 502 at 40.4 s, 422 `unreadable` at 40.0 s.
+  0 of 3 read.
+- Paper cards overall: 2 of 6 succeed. Every failure ends at ~40 s,
+  not the 50 s budget — the same 40 s ceiling seen on 2026-12-14.
+- Accuracy where it answered: no wrong cell (3 of 3 successes PASS).
+  Sample is small; this is not yet 144/144 across runs.

@@ -1,32 +1,100 @@
-== NON-IMAGE ==
-HTTP 200 in 1.5s
-<!DOCTYPE html><html data-dpl-id="dpl_8iRvseE4ve4v9K2PaQJ2cKnrV9FR" class="VEU71W_className _5Ltmca_className VEU71W_variable _5Ltmca_variable dash" lang="en-US"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><link rel="stylesheet" href="/_next/static/immutable/chunks/2-es9iviv4011.css" data-precedence="next"/><link rel="stylesheet" href="/_next/static/immutable/chunks/0t48_75-x4swp.css" data-precedence="next"/><link rel="styles
+== NON-IMAGE
+HTTP 422 in 2.7s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "not_a_scorecard"
+}
 exit=1
-== chester run 1 ==
-HTTP 200 in 0.7s
-<!DOCTYPE html><html data-dpl-id="dpl_8iRvseE4ve4v9K2PaQJ2cKnrV9FR" class="VEU71W_className _5Ltmca_className VEU71W_variable _5Ltmca_variable dash" lang="en-US"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><link rel="stylesheet" href="/_next/static/immutable/chunks/2-es9iviv4011.css" data-precedence="next"/><link rel="stylesheet" href="/_next/static/immutable/chunks/0t48_75-x4swp.css" data-precedence="next"/><link rel="styles
+== GRIFFITH
+HTTP 200 in 10.3s
+format field: 'compact'
+[OK] course.name: got 'GRIFFITH PARK GOLF COURSE (HARDING PARK COURSE)' want 'Griffith Park Golf Course (Harding Park Course)'
+[INFO] course.matched: id=None name=None
+[OK] date: got '2023-08-19' want '2023-08-19'
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] R. Abushahla scores: all 18 match
+[OK] R. Abushahla total: got 95 want 95
+[OK] A. Carcich scores: all 18 match
+[OK] A. Carcich total: got 92 want 92
+[OK] T. Killingsworth scores: all 18 match
+[OK] T. Killingsworth total: got 122 want 122
+[OK] B. Mulder scores: all 18 match
+[OK] B. Mulder total: got 89 want 89
+[OK] no invented players: none
+
+PASS: 0 mismatched checks
+exit=0
+== chester 1
+HTTP 502 in 40.1s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out"
+}
 exit=1
-== chester run 2 ==
-HTTP 200 in 0.7s
-<!DOCTYPE html><html data-dpl-id="dpl_8iRvseE4ve4v9K2PaQJ2cKnrV9FR" class="VEU71W_className _5Ltmca_className VEU71W_variable _5Ltmca_variable dash" lang="en-US"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><link rel="stylesheet" href="/_next/static/immutable/chunks/2-es9iviv4011.css" data-precedence="next"/><link rel="stylesheet" href="/_next/static/immutable/chunks/0t48_75-x4swp.css" data-precedence="next"/><link rel="styles
+== chester 2
+HTTP 502 in 40.4s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out"
+}
 exit=1
-== chester run 3 ==
-HTTP 200 in 0.6s
-<!DOCTYPE html><html data-dpl-id="dpl_8iRvseE4ve4v9K2PaQJ2cKnrV9FR" class="VEU71W_className _5Ltmca_className VEU71W_variable _5Ltmca_variable dash" lang="en-US"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><link rel="stylesheet" href="/_next/static/immutable/chunks/2-es9iviv4011.css" data-precedence="next"/><link rel="stylesheet" href="/_next/static/immutable/chunks/0t48_75-x4swp.css" data-precedence="next"/><link rel="styles
+== chester 3
+HTTP 422 in 40.0s
+{
+  "error": "That image couldn't be read as a scorecard. Try a straighter, brighter photo -- or enter the scores by hand.",
+  "reason": "unreadable"
+}
 exit=1
-== tane run 1 ==
-HTTP 200 in 0.7s
-<!DOCTYPE html><html data-dpl-id="dpl_8iRvseE4ve4v9K2PaQJ2cKnrV9FR" class="VEU71W_className _5Ltmca_className VEU71W_variable _5Ltmca_variable dash" lang="en-US"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><link rel="stylesheet" href="/_next/static/immutable/chunks/2-es9iviv4011.css" data-precedence="next"/><link rel="stylesheet" href="/_next/static/immutable/chunks/0t48_75-x4swp.css" data-precedence="next"/><link rel="styles
+== tane 1
+HTTP 502 in 40.1s
+{
+  "error": "Scorecard reading failed. Please try again.",
+  "reason": "gateway_error",
+  "detail": "the gateway timed out"
+}
 exit=1
-== tane run 2 ==
-HTTP 200 in 0.5s
-<!DOCTYPE html><html data-dpl-id="dpl_8iRvseE4ve4v9K2PaQJ2cKnrV9FR" class="VEU71W_className _5Ltmca_className VEU71W_variable _5Ltmca_variable dash" lang="en-US"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><link rel="stylesheet" href="/_next/static/immutable/chunks/2-es9iviv4011.css" data-precedence="next"/><link rel="stylesheet" href="/_next/static/immutable/chunks/0t48_75-x4swp.css" data-precedence="next"/><link rel="styles
-exit=1
-== tane run 3 ==
-HTTP 200 in 0.7s
-<!DOCTYPE html><html data-dpl-id="dpl_8iRvseE4ve4v9K2PaQJ2cKnrV9FR" class="VEU71W_className _5Ltmca_className VEU71W_variable _5Ltmca_variable dash" lang="en-US"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><link rel="stylesheet" href="/_next/static/immutable/chunks/2-es9iviv4011.css" data-precedence="next"/><link rel="stylesheet" href="/_next/static/immutable/chunks/0t48_75-x4swp.css" data-precedence="next"/><link rel="styles
-exit=1
-== griffith run 1 ==
-HTTP 200 in 0.9s
-<!DOCTYPE html><html data-dpl-id="dpl_8iRvseE4ve4v9K2PaQJ2cKnrV9FR" class="VEU71W_className _5Ltmca_className VEU71W_variable _5Ltmca_variable dash" lang="en-US"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><link rel="stylesheet" href="/_next/static/immutable/chunks/2-es9iviv4011.css" data-precedence="next"/><link rel="stylesheet" href="/_next/static/immutable/chunks/0t48_75-x4swp.css" data-precedence="next"/><link rel="styles
-exit=1
+== tane 2
+HTTP 200 in 35.4s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Par row shows combined values '4/5' at hole 10 and '5/4' at hole 12, likely representing two different tee rotations; recorded as null due to ambiguity.; Two unlabeled rows ('AT' and 'NE') below the PAR row contain sparse marks ('1', '-', circled numbers) that do not clearly correspond to a player's full 18-hole score; they were not included as player rows.; Course name and date are not visible in the photo.; Player E's row has no printed OUT, IN, or total score.; Top edge of card is torn/cut off slightly near holes 1 and 10, but all relevant data appears intact.; Several scores for players T, A, and N have circled digits (e.g., (4), (3), (2)) indicating possible net-score markings; transcribed as the plain number shown.
+
+PASS: 0 mismatched checks
+exit=0
+== tane 3
+HTTP 200 in 34.6s
+format field: 'compact'
+[OK] course.name: got None want None
+[INFO] course.matched: id=None name=None
+[OK] date: got None want None
+[OK] roundHoles: got 18 want 18
+[OK] pars 1-18: all match
+[OK] T scores: all 18 match
+[OK] T total: got 86 want 86
+[OK] A scores: all 18 match
+[OK] A total: got 84 want 84
+[OK] N scores: all 18 match
+[OK] N total: got 79 want 79
+[OK] E scores: all 18 match
+[OK] E total: got None want None
+[OK] no invented players: none
+[INFO] warnings: Par row shows dual values for holes 10 and 12 (e.g. '4/5','5/4'); recorded as null due to ambiguity; Card has two handicap rows: MEN'S HCP and WOMEN'S HCP; MEN'S HCP used for 'si' field; WOMEN'S HCP row is partially cut off at bottom of photo; Player 'E' row has no printed OUT, IN, or TOT values; Some scores are circled on the card (possibly indicating strokes received); the printed number was transcribed regardless of circle; Top corners of card appear torn/damaged, though no data seems lost; Single-letter player names (T, A, N, E) transcribed exactly as printed; likely initials
+
+PASS: 0 mismatched checks
+exit=0

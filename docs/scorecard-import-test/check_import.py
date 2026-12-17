@@ -46,10 +46,12 @@ def load_token(arg):
         return fh.read().strip()
 
 
-def post(token, endpoint, image=IMAGE):
+def post(token, endpoint, image=IMAGE, fmt=None):
     data = open(image, "rb").read()
     req = urllib.request.Request(endpoint, data=data, method="POST")
     req.add_header("Authorization", f"Bearer {token}")
+    if fmt:
+        req.add_header("x-sticks-format", fmt)
     ctype = "image/png" if image.lower().endswith(".png") else "image/jpeg"
     req.add_header("Content-Type", ctype)
     try:
@@ -120,11 +122,12 @@ def main():
                     help="miss for machine-legible fixtures (default), info for handwritten")
     ap.add_argument("--image", default=IMAGE, help="scorecard image (default: clean fixture)")
     ap.add_argument("--truth", default=TRUTH, help="ground-truth JSON (default: clean fixture)")
+    ap.add_argument("--format", default="", help="value for x-sticks-format header (e.g. compact)")
     ap.add_argument("--response-out", default="", help="save raw response body to this path")
     args = ap.parse_args()
     token = load_token(args.token)
     started = time.monotonic()
-    status, body = post(token, args.endpoint, args.image)
+    status, body = post(token, args.endpoint, args.image, args.format)
     print(f"HTTP {status} in {time.monotonic() - started:.1f}s")
     out = args.response_out
     if out:
@@ -138,6 +141,10 @@ def main():
         print(json.dumps(payload, indent=2))
         return 1
 
+    print(f"format field: {payload.get('format')!r}")
+    if args.format and payload.get("format") != args.format:
+        print("ABORT: format field does not match header; numbers are meaningless")
+        return 1
     truth = json.load(open(args.truth))
     rows = diff(payload, truth, args.uncertain)
     failed = 0
