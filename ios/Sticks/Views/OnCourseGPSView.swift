@@ -669,7 +669,12 @@ struct OnCourseGPSView: View {
                 flankDistance(label: "BACK", yards: distances.back, size: 28, emphasized: false)
             }
 
-            if let strokeIndex {
+            // Show the pill when we know the hole's stroke index OR the
+            // seated player's strokes (net round). Some courses send no
+            // stroke index at all — strokes then come from the even-spread
+            // allocation the scorecard/rail already use, so the panel
+            // never disagrees with them.
+            if strokeIndex != nil || myStrokes != nil {
                 handicapRow(strokeIndex: strokeIndex, myStrokes: myStrokes)
                     .padding(.top, 6)
             }
@@ -693,27 +698,33 @@ struct OnCourseGPSView: View {
         }
     }
 
-    /// "HCP 3 | ● +1 STROKE" pill under the yardage. The group only
-    /// renders when the hole has a stroke index; the stroke segment
-    /// renders only in net rounds for a seated player — on gross rounds
-    /// (or as a spectator) it is just the HCP. No stroke received reads
+    /// "HCP 3 | ● +1 STROKE" pill under the yardage. Each segment renders
+    /// when known: HCP needs the server's stroke index for the hole;
+    /// the stroke segment needs a net round with a seat (even-spread
+    /// allocation when the course sends no stroke index, matching the
+    /// scorecard). Gross rounds (or spectators) show just the HCP when
+    /// available. No stroke received reads
     /// quiet grey with no dot; each stroke gets a gold dot (capped at
     /// three, matching the scorecard) beside the count.
-    private func handicapRow(strokeIndex: Int, myStrokes: Int?) -> some View {
+    private func handicapRow(strokeIndex: Int?, myStrokes: Int?) -> some View {
         // Lighter gold than the theme token so the dots read on the
         // dark panel (the theme gold is tuned for light surfaces).
         let dotGold = Color(red: 217 / 255, green: 185 / 255, blue: 91 / 255)
 
         return HStack(spacing: 10) {
-            Text("HCP \(strokeIndex)")
-                .font(SticksFont.label(12, weight: .semibold))
-                .kerning(1)
-                .foregroundStyle(.white.opacity(0.65))
+            if let strokeIndex {
+                Text("HCP \(strokeIndex)")
+                    .font(SticksFont.label(12, weight: .semibold))
+                    .kerning(1)
+                    .foregroundStyle(.white.opacity(0.65))
+            }
 
             if let myStrokes {
-                Rectangle()
-                    .fill(.white.opacity(0.25))
-                    .frame(width: 1, height: 14)
+                if strokeIndex != nil {
+                    Rectangle()
+                        .fill(.white.opacity(0.25))
+                        .frame(width: 1, height: 14)
+                }
 
                 if myStrokes > 0 {
                     HStack(spacing: 6) {
@@ -745,10 +756,13 @@ struct OnCourseGPSView: View {
         .accessibilityLabel(handicapAccessibilityLabel(strokeIndex: strokeIndex, myStrokes: myStrokes))
     }
 
-    private func handicapAccessibilityLabel(strokeIndex: Int, myStrokes: Int?) -> String {
-        guard let myStrokes else { return "Stroke index \(strokeIndex)" }
-        if myStrokes == 0 { return "Stroke index \(strokeIndex), no stroke received" }
-        return "Stroke index \(strokeIndex), you receive \(myStrokes) \(myStrokes == 1 ? "stroke" : "strokes")"
+    private func handicapAccessibilityLabel(strokeIndex: Int?, myStrokes: Int?) -> String {
+        let siText = strokeIndex.map { "Stroke index \($0)" }
+        guard let myStrokes else { return siText ?? "Stroke information unavailable" }
+        let strokeText = myStrokes == 0
+            ? "no stroke received"
+            : "you receive \(myStrokes) \(myStrokes == 1 ? "stroke" : "strokes")"
+        return [siText, strokeText].compactMap { $0 }.joined(separator: ", ")
     }
 
     private func aimRow(anchor: DistanceAnchor, aim: CLLocationCoordinate2D, green: CLLocationCoordinate2D?) -> some View {
