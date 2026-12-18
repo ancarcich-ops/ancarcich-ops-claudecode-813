@@ -180,12 +180,20 @@ extension HoleGeo {
     }
 
     /// Invalid vertices are dropped — callers already require ≥3 points
-    /// before drawing the polygon.
+    /// before drawing the polygon. Vertices farther than 60 yards from
+    /// the green center are also dropped: some server payloads carry a
+    /// different hole's (or the sibling course's) outline in this field,
+    /// hundreds of yards from this hole's green. A real green's vertices
+    /// sit within ~35 yards of its center, so anything past 60 is not
+    /// this green. With no usable vertices left, callers fall back to
+    /// the green center point (and CENTER ± 8 for front/back).
     var greenPolygonCoordinates: [CLLocationCoordinate2D] {
-        (greenPolygon ?? []).compactMap { point in
+        let points = (greenPolygon ?? []).compactMap { point -> CLLocationCoordinate2D? in
             guard GolfGeo.isUsable(lat: point.lat, lng: point.lng) else { return nil }
             return CLLocationCoordinate2D(latitude: point.lat, longitude: point.lng)
         }
+        guard let green = greenCoordinate else { return points }
+        return points.filter { GolfGeo.yards(from: green, to: $0) <= 60 }
     }
 
     /// FRONT / CENTER / BACK from an anchor point, per the spec:
@@ -197,11 +205,7 @@ extension HoleGeo {
         guard let green = greenCoordinate else { return nil }
         let center = GolfGeo.yards(from: anchor, to: green)
 
-        // Ignore polygon vertices that are nowhere near the green center
-        // (bad course data) so FRONT/BACK can't wander off.
-        let vertexDistances = greenPolygonCoordinates
-            .filter { GolfGeo.yards(from: green, to: $0) <= 60 }
-            .map { GolfGeo.yards(from: anchor, to: $0) }
+        let vertexDistances = greenPolygonCoordinates.map { GolfGeo.yards(from: anchor, to: $0) }
         let front: Double
         let back: Double
         if let minVertex = vertexDistances.min(), let maxVertex = vertexDistances.max() {
