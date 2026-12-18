@@ -503,6 +503,29 @@ struct OnCourseGPSView: View {
     private func bottomPanel(detail: MatchDetail, geo: HoleGeo?, anchor: DistanceAnchor?) -> some View {
         let hole = detail.holeNumber(at: holeIndex)
         let distances = anchor.flatMap { geo?.distances(from: $0.coordinate) }
+        // Stroke index for this hole (round-order array), shown when the
+        // server sent a complete one.
+        let holeStrokeIndex: Int? = {
+            guard detail.strokeIndex.count == detail.holes,
+                  detail.strokeIndex.indices.contains(holeIndex) else { return nil }
+            let si = detail.strokeIndex[holeIndex]
+            return (1 ... 18).contains(si) ? si : nil
+        }()
+        // Strokes the seated player receives on this hole — nil hides the
+        // stroke segment (gross round, or spectator with no seat). Uses
+        // the same allocation as the scorecard/hole rail so the numbers
+        // always agree.
+        let myStrokes: Int? = {
+            guard MatchDetailMath.isNetMode(detail),
+                  let me = detail.players.first(where: { $0.id == detail.myMatchPlayerId })
+            else { return nil }
+            return MatchDetailMath.strokesReceived(
+                handicap: me.handicap ?? 0,
+                at: holeIndex,
+                holes: detail.holes,
+                strokeIndex: detail.strokeIndex
+            )
+        }()
 
         return VStack(spacing: 12) {
             cameraModeControl(geo)
@@ -510,7 +533,7 @@ struct OnCourseGPSView: View {
             if geo?.greenCoordinate == nil {
                 greenNeededBanner
             } else if let anchor, let distances {
-                readout(anchor: anchor, distances: distances, par: detail.par(at: holeIndex))
+                readout(anchor: anchor, distances: distances, par: detail.par(at: holeIndex), strokeIndex: holeStrokeIndex, myStrokes: myStrokes)
             } else {
                 Text("NO GPS DATA FOR THIS HOLE")
                     .font(SticksFont.label(12))
@@ -620,7 +643,7 @@ struct OnCourseGPSView: View {
         }
     }
 
-    private func readout(anchor: DistanceAnchor, distances: GreenDistances, par: Int) -> some View {
+    private func readout(anchor: DistanceAnchor, distances: GreenDistances, par: Int, strokeIndex: Int?, myStrokes: Int?) -> some View {
         VStack(spacing: 2) {
             HStack(spacing: 8) {
                 Text("\(anchor.prefix) · CENTER")
@@ -650,6 +673,11 @@ struct OnCourseGPSView: View {
                     .animation(.easeOut(duration: 0.25), value: Int(distances.center.rounded()))
                 flankDistance(label: "BACK", yards: distances.back)
             }
+
+            if let strokeIndex {
+                handicapRow(strokeIndex: strokeIndex, myStrokes: myStrokes)
+                    .padding(.top, 6)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -665,6 +693,64 @@ struct OnCourseGPSView: View {
                 .foregroundStyle(.white.opacity(0.85))
                 .monospacedDigit()
         }
+    }
+
+    /// "HCP 3 | ● +1 STROKE" pill under the yardage. The group only
+    /// renders when the hole has a stroke index; the stroke segment
+    /// renders only in net rounds for a seated player — on gross rounds
+    /// (or as a spectator) it is just the HCP. No stroke received reads
+    /// quiet grey with no dot; each stroke gets a gold dot (capped at
+    /// three, matching the scorecard) beside the count.
+    private func handicapRow(strokeIndex: Int, myStrokes: Int?) -> some View {
+        // Lighter gold than the theme token so the dots read on the
+        // dark panel (the theme gold is tuned for light surfaces).
+        let dotGold = Color(red: 217 / 255, green: 185 / 255, blue: 91 / 255)
+
+        return HStack(spacing: 10) {
+            Text("HCP \(strokeIndex)")
+                .font(SticksFont.label(12, weight: .semibold))
+                .kerning(1)
+                .foregroundStyle(.white.opacity(0.65))
+
+            if let myStrokes {
+                Rectangle()
+                    .fill(.white.opacity(0.25))
+                    .frame(width: 1, height: 14)
+
+                if myStrokes > 0 {
+                    HStack(spacing: 6) {
+                        HStack(spacing: 3) {
+                            ForEach(0 ..< min(myStrokes, 3), id: \.self) { _ in
+                                Circle()
+                                    .fill(dotGold)
+                                    .frame(width: 9, height: 9)
+                            }
+                        }
+                        Text("+\(myStrokes) \(myStrokes == 1 ? "STROKE" : "STROKES")")
+                            .font(SticksFont.label(12, weight: .bold))
+                            .kerning(1)
+                            .foregroundStyle(.white)
+                    }
+                } else {
+                    Text("NO STROKE")
+                        .font(SticksFont.label(12, weight: .semibold))
+                        .kerning(1)
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(.white.opacity(0.12))
+        .clipShape(.rect(cornerRadius: 12))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(handicapAccessibilityLabel(strokeIndex: strokeIndex, myStrokes: myStrokes))
+    }
+
+    private func handicapAccessibilityLabel(strokeIndex: Int, myStrokes: Int?) -> String {
+        guard let myStrokes else { return "Stroke index \(strokeIndex)" }
+        if myStrokes == 0 { return "Stroke index \(strokeIndex), no stroke received" }
+        return "Stroke index \(strokeIndex), you receive \(myStrokes) \(myStrokes == 1 ? "stroke" : "strokes")"
     }
 
     private func aimRow(anchor: DistanceAnchor, aim: CLLocationCoordinate2D, green: CLLocationCoordinate2D?) -> some View {
