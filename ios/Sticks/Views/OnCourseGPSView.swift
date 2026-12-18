@@ -510,7 +510,7 @@ struct OnCourseGPSView: View {
             if geo?.greenCoordinate == nil {
                 greenNeededBanner
             } else if let anchor, let distances {
-                readout(anchor: anchor, distances: distances)
+                readout(anchor: anchor, distances: distances, par: detail.par(at: holeIndex))
             } else {
                 Text("NO GPS DATA FOR THIS HOLE")
                     .font(SticksFont.label(12))
@@ -620,12 +620,25 @@ struct OnCourseGPSView: View {
         }
     }
 
-    private func readout(anchor: DistanceAnchor, distances: GreenDistances) -> some View {
+    private func readout(anchor: DistanceAnchor, distances: GreenDistances, par: Int) -> some View {
         VStack(spacing: 2) {
-            Text("\(anchor.prefix) · CENTER")
-                .font(SticksFont.label(11))
-                .kerning(2)
-                .foregroundStyle(.white.opacity(0.65))
+            HStack(spacing: 8) {
+                Text("\(anchor.prefix) · CENTER")
+                    .font(SticksFont.label(11))
+                    .kerning(2)
+                    .foregroundStyle(.white.opacity(0.65))
+                if par > 0 {
+                    Text("PAR \(par)")
+                        .font(SticksFont.label(12, weight: .bold))
+                        .kerning(1.4)
+                        .foregroundStyle(Color.sticksCream)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3)
+                        .background(Color.sticksGreen)
+                        .clipShape(.capsule)
+                        .accessibilityLabel("Par \(par)")
+                }
+            }
 
             HStack(alignment: .firstTextBaseline, spacing: 22) {
                 flankDistance(label: "FRONT", yards: distances.front)

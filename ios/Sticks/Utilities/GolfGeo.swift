@@ -197,7 +197,11 @@ extension HoleGeo {
         guard let green = greenCoordinate else { return nil }
         let center = GolfGeo.yards(from: anchor, to: green)
 
-        let vertexDistances = greenPolygonCoordinates.map { GolfGeo.yards(from: anchor, to: $0) }
+        // Ignore polygon vertices that are nowhere near the green center
+        // (bad course data) so FRONT/BACK can't wander off.
+        let vertexDistances = greenPolygonCoordinates
+            .filter { GolfGeo.yards(from: green, to: $0) <= 60 }
+            .map { GolfGeo.yards(from: anchor, to: $0) }
         let front: Double
         let back: Double
         if let minVertex = vertexDistances.min(), let maxVertex = vertexDistances.max() {
@@ -207,6 +211,6 @@ extension HoleGeo {
             front = greenFrontCoordinate.map { GolfGeo.yards(from: anchor, to: $0) } ?? center - 8
             back = greenBackCoordinate.map { GolfGeo.yards(from: anchor, to: $0) } ?? center + 8
         }
-        return GreenDistances(front: front, center: center, back: back)
+        return GreenDistances(front: min(front, center), center: center, back: max(back, center))
     }
 }
