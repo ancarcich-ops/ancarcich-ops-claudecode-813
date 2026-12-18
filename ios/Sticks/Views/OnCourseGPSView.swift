@@ -646,7 +646,7 @@ struct OnCourseGPSView: View {
     private func readout(anchor: DistanceAnchor, distances: GreenDistances, par: Int, strokeIndex: Int?, myStrokes: Int?) -> some View {
         VStack(spacing: 2) {
             HStack(spacing: 8) {
-                Text("\(anchor.prefix) · CENTER")
+                Text(anchor.prefix)
                     .font(SticksFont.label(11))
                     .kerning(2)
                     .foregroundStyle(.white.opacity(0.65))
@@ -663,15 +663,10 @@ struct OnCourseGPSView: View {
                 }
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 22) {
-                flankDistance(label: "FRONT", yards: distances.front)
-                Text("\(Int(distances.center.rounded()))")
-                    .font(SticksFont.display(58))
-                    .foregroundStyle(.white)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .animation(.easeOut(duration: 0.25), value: Int(distances.center.rounded()))
-                flankDistance(label: "BACK", yards: distances.back)
+            HStack(alignment: .lastTextBaseline, spacing: 26) {
+                flankDistance(label: "FRONT", yards: distances.front, size: 28, emphasized: false)
+                flankDistance(label: "CENTER", yards: distances.center, size: 58, emphasized: true)
+                flankDistance(label: "BACK", yards: distances.back, size: 28, emphasized: false)
             }
 
             if let strokeIndex {
@@ -682,16 +677,19 @@ struct OnCourseGPSView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func flankDistance(label: String, yards: Double) -> some View {
-        VStack(spacing: 0) {
+    private func flankDistance(label: String, yards: Double, size: CGFloat, emphasized: Bool) -> some View {
+        let value = Int(yards.rounded())
+        return VStack(spacing: 0) {
             Text(label)
-                .font(SticksFont.label(9))
-                .kerning(1.2)
-                .foregroundStyle(.white.opacity(0.55))
-            Text("\(Int(yards.rounded()))")
-                .font(SticksFont.display(24))
-                .foregroundStyle(.white.opacity(0.85))
+                .font(SticksFont.label(emphasized ? 11 : 9))
+                .kerning(emphasized ? 2 : 1.2)
+                .foregroundStyle(.white.opacity(emphasized ? 0.65 : 0.55))
+            Text("\(value)")
+                .font(SticksFont.display(size))
+                .foregroundStyle(.white.opacity(emphasized ? 1 : 0.85))
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.easeOut(duration: 0.25), value: value)
         }
     }
 
