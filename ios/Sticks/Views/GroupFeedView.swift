@@ -155,6 +155,8 @@ struct GroupFeedView: View {
                     .font(.system(size: 13, weight: .semibold))
                 Text("Leaderboard")
                     .font(SticksFont.sans(13.5, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .foregroundStyle(Color.sticksGreen)
             .padding(.horizontal, 11)

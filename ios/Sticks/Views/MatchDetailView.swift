@@ -736,7 +736,7 @@ struct MatchDetailView: View {
         // Three tabs on a finished, priced round (Scorecard | Recap |
         // Live odds) only just fit the card width — tighter spacing and
         // shrinkable single-line labels keep "Scorecard" from wrapping.
-        return HStack(spacing: 18) {
+        return HStack(spacing: 12) {
             tabButton(
                 title: "Scorecard",
                 badge: "\(thruCount(detail))/\(detail.holes)",
@@ -808,7 +808,8 @@ struct MatchDetailView: View {
                         .font(SticksFont.sans(15, weight: .semibold))
                         .foregroundStyle(isActive ? Color.sticksInk : Color.sticksMuted)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .minimumScaleFactor(0.6)
+                        .layoutPriority(1)
                     if let badge {
                         Text(badge)
                             .font(SticksFont.mono(10))
