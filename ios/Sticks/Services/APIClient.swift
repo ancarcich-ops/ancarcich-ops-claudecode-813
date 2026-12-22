@@ -24,6 +24,37 @@ nonisolated struct APIError: Error, LocalizedError, Equatable {
     var isUnauthorized: Bool { statusCode == 401 }
 }
 
+/// Body for POST /courses/stroke-index.
+nonisolated struct StrokeIndexRequest: Encodable {
+    let courseName: String
+    let holes: Int
+    let index: [Int]
+    let matchId: String
+}
+
+/// Response for POST /courses/stroke-index. `message` carries
+/// golfer-facing wording to show as-is; `roundProblem` explains why
+/// the row didn't go onto the round (the card is still queued).
+/// Decoded tolerantly — every field may be absent on older servers.
+nonisolated struct StrokeIndexResponse: Decodable {
+    let appliedToRound: Bool?
+    let liveForEveryone: Bool?
+    let message: String?
+    let roundProblem: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case appliedToRound, liveForEveryone, message, roundProblem
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        appliedToRound = try? container.decodeIfPresent(Bool.self, forKey: .appliedToRound)
+        liveForEveryone = try? container.decodeIfPresent(Bool.self, forKey: .liveForEveryone)
+        message = try? container.decodeIfPresent(String.self, forKey: .message)
+        roundProblem = try? container.decodeIfPresent(String.self, forKey: .roundProblem)
+    }
+}
+
 nonisolated struct LoginRequest: Codable {
     let identifier: String
     let password: String
@@ -1029,6 +1060,28 @@ nonisolated struct APIClient {
         // transient upstream failure once internally — 60 s cut off reads
         // the server was about to return successfully.
         request.timeoutInterval = 180
+        return try await perform(request)
+    }
+
+    /// POST /courses/stroke-index — queues a photographed card's
+    /// handicap row for the course and, with `matchId`, applies it to
+    /// that round when the server allows (no scores yet, sender plays
+    /// in it, card matches the round). `liveForEveryone` stays false —
+    /// the row is checked before it goes live for other golfers.
+    /// 422 not_a_ranking: the row wasn't a complete ranking — never
+    /// send a partial one. 429: rate limited (20/hour per user).
+    func submitStrokeIndex(
+        courseName: String,
+        holes: Int,
+        index: [Int],
+        matchId: String,
+        token: String
+    ) async throws -> StrokeIndexResponse {
+        var request = makeRequest(path: "courses/stroke-index", method: "POST", token: token)
+        request.httpBody = try encoder.encode(StrokeIndexRequest(
+            courseName: courseName, holes: holes, index: index, matchId: matchId
+        ))
+        request.timeoutInterval = 60
         return try await perform(request)
     }
 

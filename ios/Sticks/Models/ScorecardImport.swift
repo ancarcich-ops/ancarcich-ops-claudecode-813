@@ -19,11 +19,15 @@ nonisolated struct ScorecardImportResponse: Decodable {
     let date: String?
     let roundHoles: Int?
     let holes: [ImportedHole]
+    /// The card's handicap row (hole handicaps, 1 = hardest) when the
+    /// reader found a readable one — nil when the card had none or it
+    /// didn't read as a ranking. Falls back to per-hole values.
+    let courseStrokeIndex: [Int]?
     let players: [ImportedPlayer]
     let warnings: [String]
 
     private enum CodingKeys: String, CodingKey {
-        case source, course, date, roundHoles, holes, players, warnings
+        case source, course, date, roundHoles, holes, players, warnings, courseStrokeIndex
     }
 
     private enum CourseKeys: String, CodingKey {
@@ -45,6 +49,17 @@ nonisolated struct ScorecardImportResponse: Decodable {
         date = try? container.decodeIfPresent(String.self, forKey: .date)
         roundHoles = try? container.decodeIfPresent(Int.self, forKey: .roundHoles)
         holes = (try? container.decodeIfPresent([ImportedHole].self, forKey: .holes)) ?? []
+        // Top-level handicap row first; otherwise rebuild it from the
+        // per-hole values when every hole on the card carried one.
+        if let row = (try? container.decodeIfPresent([Int].self, forKey: .courseStrokeIndex)) ?? nil,
+           !row.isEmpty {
+            courseStrokeIndex = row
+        } else if !holes.isEmpty,
+                  holes.allSatisfy({ $0.strokeIndex != nil }) {
+            courseStrokeIndex = holes.sorted { $0.number < $1.number }.compactMap { $0.strokeIndex }
+        } else {
+            courseStrokeIndex = nil
+        }
         players = (try? container.decodeIfPresent([ImportedPlayer].self, forKey: .players)) ?? []
         warnings = (try? container.decodeIfPresent([String].self, forKey: .warnings)) ?? []
     }
@@ -53,13 +68,16 @@ nonisolated struct ScorecardImportResponse: Decodable {
 nonisolated struct ImportedHole: Decodable {
     let number: Int
     let par: Int?
+    /// The hole's handicap rank when the card printed one.
+    let strokeIndex: Int?
 
-    private enum CodingKeys: String, CodingKey { case number, par }
+    private enum CodingKeys: String, CodingKey { case number, par, strokeIndex }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         number = try container.decode(Int.self, forKey: .number)
         par = try? container.decodeIfPresent(Int.self, forKey: .par)
+        strokeIndex = try? container.decodeIfPresent(Int.self, forKey: .strokeIndex)
     }
 }
 

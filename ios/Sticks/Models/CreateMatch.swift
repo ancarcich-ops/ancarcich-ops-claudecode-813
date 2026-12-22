@@ -78,15 +78,20 @@ extension CourseTee: Decodable {
 nonisolated struct CourseTeesResponse: Decodable {
     let tees: [CourseTee]
     let defaultTeeName: String?
+    /// The course's handicap row when the server sends one here
+    /// (additive — absent on current payloads; the create flow also
+    /// checks the created round's detail).
+    let strokeIndex: [Int]?
 
     private enum CodingKeys: String, CodingKey {
-        case tees, defaultTeeName
+        case tees, defaultTeeName, strokeIndex
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         tees = try container.decodeIfPresent([CourseTee].self, forKey: .tees) ?? []
         defaultTeeName = try container.decodeIfPresent(String.self, forKey: .defaultTeeName)
+        strokeIndex = (try? container.decodeIfPresent([Int].self, forKey: .strokeIndex)) ?? nil
     }
 }
 

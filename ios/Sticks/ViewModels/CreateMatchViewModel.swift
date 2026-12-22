@@ -56,6 +56,7 @@ final class CreateMatchViewModel {
             teesTask?.cancel()
             tees = []
             defaultTeeName = nil
+            courseStrokeIndexFromTees = nil
             for index in seats.indices { seats[index].teeId = nil }
             // A different course is a different scorecard — don't carry a
             // shotgun hole over to it.
@@ -298,6 +299,10 @@ final class CreateMatchViewModel {
     /// the picker is hidden and players post without teeName.
     private(set) var tees: [CourseTee] = []
     private(set) var defaultTeeName: String?
+    /// The course's handicap row when the tees payload carries one
+    /// (nil on current servers) — lets the post-create prompt skip
+    /// courses that already have real hole handicaps.
+    private(set) var courseStrokeIndexFromTees: [Int]?
     private var teesTask: Task<Void, Never>?
 
     // MARK: Players
@@ -821,6 +826,7 @@ final class CreateMatchViewModel {
             guard !Task.isCancelled, selectedCourse?.name == courseName else { return }
             tees = response?.tees ?? []
             defaultTeeName = response?.defaultTeeName
+            courseStrokeIndexFromTees = response?.strokeIndex
             applyDefaultTees()
         }
     }
