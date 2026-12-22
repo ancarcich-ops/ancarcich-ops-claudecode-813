@@ -54,6 +54,19 @@ which hole.
 - Talega Golf Club
 - Willowick Golf Course
 
+
+## Update 2026-12-22
+
+Re-checked live: Brookside Golf Club - Course #2 and Oakmont Country
+Club (Glendale) now return a full stroke index (the app correctly
+suppresses its photo prompt for them). Still returning null: Navy Golf
+Course Seal Beach - Cruiser Course, Pebble Beach Golf Links (not in
+recent matches; not re-checked), Round Hill Golf & Country Club,
+Rustic Canyon Golf Course, San Clemente Municipal Golf Course, San
+Juan Hills Golf Club, Solmar Golf Links, The Oregon Golf Club (not
+re-checked). The app-side prompt is built and verified against San
+Juan Hills.
+
 ## Ask
 
 Populate `strokeIndex` in the course catalog for the missing courses

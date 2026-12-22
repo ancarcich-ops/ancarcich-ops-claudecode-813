@@ -60,8 +60,21 @@ struct CreateMatchView: View {
     @FocusState private var focusedSetting: String?
     @State private var showsSettingsSaveAlert = false
     @State private var createdMatchId: String?
-    /// The screenshot-import flow, opened from the Round step.
-    @State private var showsImport = false
+    /// Full-screen covers this wizard presents. ONE item-based cover
+    /// for all of them: stacking separate isPresented covers on one
+    /// view presents blank (verified in the simulator), and the item
+    /// payload guarantees the stroke-index cover gets its match id.
+    private enum WizardCover: Identifiable {
+        case importRound
+        case strokeIndex(matchId: String)
+        var id: String {
+            switch self {
+            case .importRound: return "import"
+            case .strokeIndex(let matchId): return "stroke-" + matchId
+            }
+        }
+    }
+    @State private var activeCover: WizardCover?
     /// Read by queued coach-mark tours: is the wizard still up?
     @State private var tutorialPresence = TutorialPresence()
 
@@ -104,7 +117,10 @@ struct CreateMatchView: View {
             .scrollDismissesKeyboard(.interactively)
             .alert("Round saved", isPresented: $showsSettingsSaveAlert) {
                 Button("OK") {
-                    if let createdMatchId { onCreated(createdMatchId) }
+                    if let createdMatchId {
+                        let matchId = createdMatchId
+                        Task { await continueAfterCreate(matchId) }
+                    }
                 }
             } message: {
                 Text("Some side-game settings didn't save. Open Side games on the round to set them.")
@@ -113,10 +129,23 @@ struct CreateMatchView: View {
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .bottom, spacing: 0) { footerBar }
         .sticksReadableWidth()
-        .fullScreenCover(isPresented: $showsImport) {
-            ScorecardImportView(user: user, session: session) { matchId in
-                showsImport = false
-                onCreated(matchId)
+        .fullScreenCover(item: $activeCover) { cover in
+            switch cover {
+            case .importRound:
+                ScorecardImportView(user: user, session: session) { matchId in
+                    activeCover = nil
+                    onCreated(matchId)
+                }
+            case .strokeIndex(let matchId):
+                StrokeIndexCaptureView(
+                    courseName: viewModel.selectedCourse?.name ?? "",
+                    holes: 18,
+                    matchId: matchId,
+                    session: session
+                ) {
+                    activeCover = nil
+                    onCreated(matchId)
+                }
             }
         }
         // The wizard is a full-screen cover: its own coach-mark surface,
@@ -362,7 +391,7 @@ struct CreateMatchView: View {
     private var importNote: some View {
         Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            showsImport = true
+            activeCover = .importRound
         } label: {
             (
                 Text("Looking to log a round you've already played? ")
@@ -2214,6 +2243,35 @@ struct CreateMatchView: View {
         .accessibilityLabel("Back")
     }
 
+    /// After a successful create: when the course has no handicap
+    /// row on the server, offer the photographed-scorecard prompt
+    /// before handing the new round back. Any failure or uncertainty
+    /// proceeds exactly as before — the round exists either way.
+    /// Edit mode never prompts (the round may already carry scores),
+    /// and nine-hole rounds skip it (the card row is an 18 ranking).
+    private func continueAfterCreate(_ matchId: String) async {
+        guard !viewModel.isEditing, viewModel.holes == 18 else {
+            onCreated(matchId)
+            return
+        }
+        if let row = viewModel.courseStrokeIndexFromTees,
+           row.count == 18, Set(row) == Set(1 ... 18) {
+            onCreated(matchId)
+            return
+        }
+        guard let token = session.token,
+              let detail = try? await APIClient.shared.matchDetail(id: matchId, token: token)
+        else {
+            onCreated(matchId)
+            return
+        }
+        if detail.match.strokeIndex.count == 18 {
+            onCreated(matchId)
+            return
+        }
+        activeCover = .strokeIndex(matchId: matchId)
+    }
+
     private func create() {
         guard viewModel.canCreate else { return }
         focusedSeat = nil
@@ -2228,7 +2286,7 @@ struct CreateMatchView: View {
                     return
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                onCreated(matchId)
+                await continueAfterCreate(matchId)
             } else if viewModel.createError != nil {
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
