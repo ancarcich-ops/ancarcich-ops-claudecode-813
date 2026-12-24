@@ -24,6 +24,15 @@ struct SticksApp: App {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             WatchSessionService.shared.activate()
+            // No live round session on the phone → any watch snapshot is
+            // a leftover (the round was marked final while this app was
+            // suspended or killed, or from another device). Clear it so
+            // the watch returns to its resting state instead of showing
+            // a finished round forever; opening GPS on a live round
+            // sends a fresh snapshot.
+            if !RoundSessionService.shared.isActive {
+                WatchSessionService.shared.clear()
+            }
             WatchAppLaunchService.shared.launchCompanionAppIfPossible()
         }
     }

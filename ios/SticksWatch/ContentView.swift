@@ -21,6 +21,14 @@ struct ContentView: View {
                 noRound
             }
         }
+        // Expire a leftover snapshot (round ended while the phone app
+        // was gone) — checked on a slow tick while this screen is up.
+        .task {
+            while !Task.isCancelled {
+                phoneSession.expireStaleSnapshot()
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
         // Asked once per round, before any Health recording begins.
         .sheet(isPresented: askingBinding) {
             WorkoutConsentView(mode: .prompt)

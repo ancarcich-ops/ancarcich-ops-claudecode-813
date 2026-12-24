@@ -77,7 +77,12 @@ final class WatchSessionService: NSObject, WCSessionDelegate {
             try? session.updateApplicationContext([:])
         case .snapshot(let snapshot):
             pending = .none
-            if let lastSent, snapshot.isSameRoundState(as: lastSent) { return }
+            // Dedupe identical state — but heartbeat at least once a
+            // minute: the watch treats an untouched snapshot as a
+            // leftover and expires it, so a stationary player (same
+            // yards, no new scores) must still refresh `updatedAt`.
+            if let lastSent, snapshot.isSameRoundState(as: lastSent),
+               snapshot.updatedAt.timeIntervalSince(lastSent.updatedAt) < 60 { return }
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
             do {
                 try session.updateApplicationContext(["round": data])

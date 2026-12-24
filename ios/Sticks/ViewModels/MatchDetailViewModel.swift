@@ -308,6 +308,12 @@ final class MatchDetailViewModel {
             throw error
         }
         await load(session: session, quiet: true)
+        // The round is final — end its on-course session (Live Activity,
+        // watch snapshot, background location) right now. The GPS
+        // screen's own finish path does this too (a no-op by then);
+        // the detail screen's mark-final previously skipped it entirely
+        // and left the watch showing the finished round indefinitely.
+        RoundSessionService.shared.endRoundIfActive(matchId: matchId)
     }
 
     /// POSTs the reopen (creator-only), then re-fetches the match so the

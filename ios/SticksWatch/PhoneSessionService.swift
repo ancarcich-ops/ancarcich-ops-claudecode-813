@@ -52,6 +52,22 @@ final class PhoneSessionService: NSObject, WCSessionDelegate {
     /// How long a command waits for the phone before giving up.
     private static let commandTimeout: TimeInterval = 5
 
+    /// A snapshot untouched this long is a leftover, not a live round.
+    /// The phone heartbeats every minute while a round is live, so this
+    /// only fires when the phone session is gone for good (marked final
+    /// while the phone app was suspended, app killed mid-round, …) —
+    /// the cases where no explicit clear can ever arrive.
+    private static let snapshotLifetime: TimeInterval = 20 * 60
+
+    /// Drops the snapshot once it has outlived `snapshotLifetime`.
+    /// Nil-ing it here is what ends the workout prompt/session upstream
+    /// and returns the watch to "no round".
+    func expireStaleSnapshot(asOf now: Date = Date()) {
+        guard let snapshot,
+              now.timeIntervalSince(snapshot.updatedAt) > Self.snapshotLifetime else { return }
+        self.snapshot = nil
+    }
+
     /// Activates the session (idempotent) and applies any context that
     /// was delivered while the watch app was closed.
     func activate() {

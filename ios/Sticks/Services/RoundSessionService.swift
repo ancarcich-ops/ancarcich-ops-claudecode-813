@@ -163,6 +163,16 @@ final class RoundSessionService {
         WatchSessionService.shared.clear()
     }
 
+    /// Ends the session only if it belongs to this match. Marking final
+    /// from the round detail screen drives a DIFFERENT view model than
+    /// the GPS screen's — whose poll may already be stopped — so the
+    /// completion path must tear the watch / Live Activity side down
+    /// explicitly instead of waiting for the poll to notice COMPLETED.
+    func endRoundIfActive(matchId: String) {
+        guard activeMatchId == matchId else { return }
+        endRound()
+    }
+
     // MARK: - Observation loop
 
     /// Re-runs `sync()` whenever anything it reads changes: the GPS fix
