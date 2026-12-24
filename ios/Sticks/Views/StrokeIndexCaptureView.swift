@@ -333,9 +333,10 @@ struct StrokeIndexCaptureView: View {
             guard let row = response.courseStrokeIndex, isCompleteRanking(row) else {
                 // No readable handicap row (or a part-read one) — ask
                 // for a better photo rather than guessing. Never send
-                // a partial row to the submit endpoint.
+                // a partial row to the submit endpoint. The server's
+                // `strokeIndexProblem` says why; show it as-is.
                 phase = .failed(
-                    message: "That handicap row didn't read as a complete ranking. Try a straighter, brighter photo of the card, close to the grid.",
+                    message: unreadableRowText(response),
                     allowRetry: true
                 )
                 return
@@ -359,6 +360,16 @@ struct StrokeIndexCaptureView: View {
         } catch {
             phase = .failed(message: failureText(for: error), allowRetry: allowRetry(for: error))
         }
+    }
+
+    /// Why the handed-back row can't be used: the server's problem
+    /// sentence verbatim plus the framing guidance that fixes most
+    /// reads, or the generic retake line when it sent neither.
+    private func unreadableRowText(_ response: ScorecardImportResponse) -> String {
+        if let problem = response.strokeIndexProblem, !problem.isEmpty {
+            return problem + "\n\nFrame the grid, close and square — fill the frame with the card so the handicap digits are big enough to read."
+        }
+        return "That handicap row didn't read as a complete ranking. Try a straighter, brighter photo of the card, close to the grid."
     }
 
     /// A complete 1…holes ranking — the only shape the submit

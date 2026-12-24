@@ -23,11 +23,14 @@ nonisolated struct ScorecardImportResponse: Decodable {
     /// reader found a readable one — nil when the card had none or it
     /// didn't read as a ranking. Falls back to per-hole values.
     let courseStrokeIndex: [Int]?
+    /// Why there is no readable row when `courseStrokeIndex` is nil —
+    /// a full sentence from the server, shown to the golfer as-is.
+    let strokeIndexProblem: String?
     let players: [ImportedPlayer]
     let warnings: [String]
 
     private enum CodingKeys: String, CodingKey {
-        case source, course, date, roundHoles, holes, players, warnings, courseStrokeIndex
+        case source, course, date, roundHoles, holes, players, warnings, courseStrokeIndex, strokeIndexProblem
     }
 
     private enum CourseKeys: String, CodingKey {
@@ -60,6 +63,7 @@ nonisolated struct ScorecardImportResponse: Decodable {
         } else {
             courseStrokeIndex = nil
         }
+        strokeIndexProblem = (try? container.decodeIfPresent(String.self, forKey: .strokeIndexProblem)) ?? nil
         players = (try? container.decodeIfPresent([ImportedPlayer].self, forKey: .players)) ?? []
         warnings = (try? container.decodeIfPresent([String].self, forKey: .warnings)) ?? []
     }
