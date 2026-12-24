@@ -925,6 +925,9 @@ struct MatchDetailView: View {
             editSideGamesButton
         }
         if detail.myMatchPlayerId != nil {
+            if detail.status == .completed {
+                ScorecardExportCard(detail: detail)
+            }
             ShareRoundCard(viewModel: viewModel, session: session)
                 .tutorialAnchor(TutorialAnchor.matchShare, scrollable: true)
         }
