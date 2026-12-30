@@ -228,10 +228,19 @@ final class ScorecardImportViewModel {
     /// listed as warnings. Also the one-tap Try again after a 502.
     func read(session: SessionStore) async {
         guard let token = session.token else { return }
-        let picked = Array(staged.prefix(Self.maxImages))
-        guard !picked.isEmpty else { return }
-        thumbnails = picked
+        let originals = Array(staged.prefix(Self.maxImages))
+        guard !originals.isEmpty else { return }
+        thumbnails = originals
         phase = .reading
+
+        // Turn sideways cards upright before they're sent (and keep them
+        // that way, so Crop and Try again start from the same picture).
+        var picked: [UIImage] = []
+        for image in originals { picked.append(await image.uprightScorecard()) }
+        // The golfer may have closed or changed the photos meanwhile.
+        guard !Task.isCancelled, Array(staged.prefix(Self.maxImages)) == originals else { return }
+        staged.replaceSubrange(0 ..< originals.count, with: picked)
+        thumbnails = picked
 
         var responses: [(Int, ScorecardImportResponse)] = []
         var errors: [APIError] = []

@@ -322,7 +322,7 @@ struct StrokeIndexCaptureView: View {
         phase = .working("Reading the card…")
         let index: [Int]
         do {
-            guard let jpeg = await ScorecardImportViewModel.jpegData(from: image) else {
+            guard let jpeg = await ScorecardImportViewModel.jpegData(from: image.uprightScorecard()) else {
                 phase = .failed(
                     message: "Couldn't prepare that photo. Try a straighter, brighter one of the card.",
                     allowRetry: true
