@@ -603,7 +603,25 @@ struct RecapTabView: View {
         if let history = recap.history, let label = recap.historyLabel, !label.isEmpty,
            !history.better.isEmpty || !history.worse.isEmpty {
             section(label.uppercased()) {
-                VStack(alignment: .leading, spacing: 14) {
+                // One grid for both sides, so a single row of labels
+                // lines up with every number beneath it.
+                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                    GridRow {
+                        Text("HOLE")
+                            .frame(minWidth: 38, alignment: .leading)
+                        Text("THIS ROUND")
+                            .gridColumnAlignment(.center)
+                        Text("BEFORE")
+                            .gridColumnAlignment(.center)
+                        Text("CHANGE")
+                            .gridColumnAlignment(.trailing)
+                    }
+                    .font(SticksFont.mono(10))
+                    .foregroundStyle(Color.sticksMuted)
+                    .accessibilityHidden(true)
+                    Divider()
+                        .overlay(Color.sticksHairline)
+                        .gridCellUnsizedAxes(.horizontal)
                     if !history.better.isEmpty {
                         historyGroup(title: "BETTER", holes: history.better, more: history.betterMore, color: Color.sticksGreen)
                     }
@@ -611,46 +629,41 @@ struct RecapTabView: View {
                         historyGroup(title: "WORSE", holes: history.worse, more: history.worseMore, color: Color.sticksError)
                     }
                 }
+                .monospacedDigit()
             }
         }
     }
 
-    /// One side of the history comparison, a hole per line in four
-    /// columns: ordinal · today · "was" before · signed change. The
-    /// ordinal keeps the hole from reading as part of the score.
+    /// One side of the history comparison, a hole per line under the
+    /// card's four column labels. The ordinal keeps the hole from
+    /// reading as part of the score.
+    @ViewBuilder
     private func historyGroup(title: String, holes: [RecapHistory.Hole], more: Int, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(SticksFont.mono(10.5))
-                .kerning(0.5)
-                .foregroundStyle(color)
-            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                ForEach(holes) { hole in
-                    GridRow {
-                        Text(holeOrdinal(hole.hole))
-                            .foregroundStyle(Color.sticksMuted)
-                            .frame(minWidth: 38, alignment: .leading)
-                        Text(historyNumber(hole.now))
-                            .fontWeight(.bold)
-                            .gridColumnAlignment(.trailing)
-                        Text("was \(historyBefore(hole))")
-                            .foregroundStyle(Color.sticksMuted)
-                        Text(String(format: "%+.1f", hole.delta ?? (hole.now - hole.before)))
-                            .foregroundStyle(color)
-                            .gridColumnAlignment(.trailing)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+        Text(title)
+            .font(SticksFont.mono(10.5))
+            .kerning(0.5)
+            .foregroundStyle(color)
+            .padding(.top, 6)
+        ForEach(holes) { hole in
+            GridRow {
+                Text(holeOrdinal(hole.hole))
+                    .foregroundStyle(Color.sticksMuted)
+                Text(historyNumber(hole.now))
+                    .fontWeight(.bold)
+                Text(historyBefore(hole))
+                    .foregroundStyle(Color.sticksMuted)
+                Text(String(format: "%+.1f", hole.delta ?? (hole.now - hole.before)))
+                    .foregroundStyle(color)
             }
             .font(SticksFont.mono(12.5, weight: .semibold))
-            .monospacedDigit()
-            if more > 0 {
-                Text("+\(more) more")
-                    .font(SticksFont.mono(11))
-                    .foregroundStyle(Color.sticksMuted)
-            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(holeOrdinal(hole.hole)) hole, \(historyNumber(hole.now)) this round, \(historyBefore(hole)) before, change \(String(format: "%+.1f", hole.delta ?? (hole.now - hole.before)))")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        if more > 0 {
+            Text("+\(more) more")
+                .font(SticksFont.mono(11))
+                .foregroundStyle(Color.sticksMuted)
+        }
     }
 
     /// One previous round prints as the integer; an average keeps its decimal.
