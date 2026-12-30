@@ -200,41 +200,51 @@ nonisolated struct RecapSwing: Decodable {
     }
 }
 
-/// "Against your history here" — shape is server-owned, so it decodes
-/// leniently into displayable rows. Only ever present for the caller's
-/// own seat.
+/// "Against your history here" — the server's per-hole comparison
+/// against your previous rounds at this course. `better`/`worse` are
+/// pre-sorted biggest change first; render them in the order given.
+/// `kind` and `rounds` only feed the heading (`historyLabel`) and are
+/// never rendered as rows. Only ever present for the caller's own seat.
 nonisolated struct RecapHistory: Decodable {
-    let rows: [Row]
+    let rounds: Int?
+    let kind: String?
+    let better: [Hole]
+    let worse: [Hole]
 
-    nonisolated struct Row: Identifiable {
-        let key: String
-        let value: String
-        var id: String { key }
-    }
+    /// One hole you played better (`delta < 0`) or worse than before.
+    /// `before` is the previous score, or the mean of them once
+    /// `samples > 1` — hence the one-decimal display for averages.
+    nonisolated struct Hole: Decodable, Identifiable {
+        let hole: Int
+        let now: Double
+        let before: Double
+        let delta: Double?
+        let samples: Int
+        var id: Int { hole }
 
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        let raw = try container.decode([String: RecapFlexibleValue].self)
-        rows = raw
-            .sorted { $0.key < $1.key }
-            .map { Row(key: $0.key, value: $0.value.displayText) }
-    }
-}
-
-/// Any JSON scalar, for the history map.
-nonisolated struct RecapFlexibleValue: Decodable {
-    let displayText: String
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let flag = try? container.decode(Bool.self) {
-            displayText = flag ? "Yes" : "No"
-        } else if let number = try? container.decode(Double.self) {
-            displayText = number.truncatingRemainder(dividingBy: 1) == 0
-                ? String(Int(number))
-                : String(format: "%.1f", number)
-        } else {
-            displayText = (try? container.decode(String.self)) ?? ""
+        private enum CodingKeys: String, CodingKey {
+            case hole, now, before, delta, samples
         }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            hole = (try? container.decodeIfPresent(Int.self, forKey: .hole)) ?? 0
+            now = (try? container.decodeIfPresent(Double.self, forKey: .now)) ?? 0
+            before = (try? container.decodeIfPresent(Double.self, forKey: .before)) ?? 0
+            delta = try? container.decodeIfPresent(Double.self, forKey: .delta)
+            samples = (try? container.decodeIfPresent(Int.self, forKey: .samples)) ?? 1
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case rounds, kind, better, worse
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        rounds = try? container.decodeIfPresent(Int.self, forKey: .rounds)
+        kind = try? container.decodeIfPresent(String.self, forKey: .kind)
+        better = (try? container.decodeIfPresent([Hole].self, forKey: .better)) ?? []
+        worse = (try? container.decodeIfPresent([Hole].self, forKey: .worse)) ?? []
     }
 }

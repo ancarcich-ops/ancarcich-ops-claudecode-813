@@ -500,13 +500,12 @@ struct RecapTabView: View {
             // A course with no stroke index sends an empty array — the
             // section is absent, not empty.
             section("STROKES BY HOLE DIFFICULTY") {
-                let totalHoles = rows.reduce(0) { $0 + $1.holes }
                 let maxMagnitude = max(
                     rows.map { abs($0.avgVsPar ?? 0) }.max() ?? 1,
                     0.1
                 )
 
-                Text("Every scorecard ranks its holes 1–\(totalHoles) by difficulty — stroke index 1 is the hardest hole. This splits that ranking into thirds and totals your score against par on each.")
+                Text("The card ranks its holes 1 to 18 by difficulty — 1 is the hardest. This is your average against par in each third.")
                     .font(SticksFont.sans(12))
                     .foregroundStyle(Color.sticksMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -601,28 +600,72 @@ struct RecapTabView: View {
 
     @ViewBuilder
     private var historySection: some View {
-        if let history = recap.history, let label = recap.historyLabel, !history.rows.isEmpty {
+        if let history = recap.history, let label = recap.historyLabel, !label.isEmpty,
+           !history.better.isEmpty || !history.worse.isEmpty {
             section(label.uppercased()) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(history.rows) { row in
-                        HStack {
-                            Text(row.key.replacingOccurrences(of: "_", with: " ").uppercased())
-                                .font(SticksFont.mono(10.5))
-                                .kerning(0.5)
-                                .foregroundStyle(Color.sticksMuted)
-                            Spacer()
-                            Text(row.value)
-                                .font(SticksFont.mono(12.5, weight: .semibold))
-                                .foregroundStyle(Color.sticksInk)
-                        }
-                        .padding(.vertical, 7)
-                        .overlay(alignment: .top) {
-                            Color.sticksHairline.opacity(0.6).frame(height: 1)
-                        }
+                VStack(alignment: .leading, spacing: 14) {
+                    if !history.better.isEmpty {
+                        historyRow(title: "BETTER", holes: history.better, color: Color.sticksGreen)
+                    }
+                    if !history.worse.isEmpty {
+                        historyRow(title: "WORSE", holes: history.worse, color: Color.sticksError)
                     }
                 }
             }
         }
+    }
+
+    /// One side of the history comparison: "BETTER" over its holes,
+    /// each as "now v before (7th)". A single previous round prints
+    /// the score as-is; an average keeps one decimal. An empty side
+    /// is skipped by the caller — matched-or-beat-everywhere is real.
+    private func historyRow(title: String, holes: [RecapHistory.Hole], color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(SticksFont.mono(10.5))
+                .kerning(0.5)
+                .foregroundStyle(color)
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 118), alignment: .leading)],
+                spacing: 6
+            ) {
+                ForEach(holes) { hole in
+                    Text(historyEntry(hole))
+                        .font(SticksFont.mono(12.5, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(color)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func historyEntry(_ hole: RecapHistory.Hole) -> String {
+        let before = hole.samples > 1
+            ? String(format: "%.1f", hole.before)
+            : historyNumber(hole.before)
+        return "\(historyNumber(hole.now)) v \(before) (\(holeOrdinal(hole.hole)))"
+    }
+
+    private func historyNumber(_ value: Double) -> String {
+        value.truncatingRemainder(dividingBy: 1) == 0
+            ? String(Int(value))
+            : String(format: "%g", value)
+    }
+
+    private func holeOrdinal(_ hole: Int) -> String {
+        let suffix: String
+        switch hole % 100 {
+        case 11, 12, 13: suffix = "th"
+        default:
+            switch hole % 10 {
+            case 1: suffix = "st"
+            case 2: suffix = "nd"
+            case 3: suffix = "rd"
+            default: suffix = "th"
+            }
+        }
+        return "\(hole)\(suffix)"
     }
 
     // MARK: Shared pieces
