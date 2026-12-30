@@ -870,6 +870,10 @@ struct MatchDetailView: View {
                 currentHoleIndex: currentHoleIndex(detail)
             )
         }
+        // The scorecard sits directly under the hero — entering scores
+        // mid-round shouldn't mean scrolling past the highlights first.
+        scorecardCard(detail)
+            .tutorialAnchor(TutorialAnchor.matchScorecard, scrollable: true)
         // Slice 93: reactions + highlights — the round's five-emoji row
         // plus the server's highlight feed when it has entries. Anyone
         // who can SEE the round can react; no canScore gate.
@@ -880,8 +884,6 @@ struct MatchDetailView: View {
         if detail.myMatchPlayerId == nil, detail.status != .completed {
             RoundAlertsCard(matchId: match.id)
         }
-        scorecardCard(detail)
-            .tutorialAnchor(TutorialAnchor.matchScorecard, scrollable: true)
         // Slice 65: Standings also renders on completed rounds (final
         // odds, winner at 100%). The inner onRecordEvents/onOpenSettings
         // gates keep editors off completed/spectator rounds.
