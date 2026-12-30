@@ -603,25 +603,9 @@ struct RecapTabView: View {
         if let history = recap.history, let label = recap.historyLabel, !label.isEmpty,
            !history.better.isEmpty || !history.worse.isEmpty {
             section(label.uppercased()) {
-                // One grid for both sides, so a single row of labels
-                // lines up with every number beneath it.
+                // One grid for both sides, so the columns line up
+                // between BETTER and WORSE.
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                    GridRow {
-                        Text("HOLE")
-                            .frame(minWidth: 38, alignment: .leading)
-                        Text("THIS ROUND")
-                            .gridColumnAlignment(.center)
-                        Text("BEFORE")
-                            .gridColumnAlignment(.center)
-                        Text("CHANGE")
-                            .gridColumnAlignment(.trailing)
-                    }
-                    .font(SticksFont.mono(10))
-                    .foregroundStyle(Color.sticksMuted)
-                    .accessibilityHidden(true)
-                    Divider()
-                        .overlay(Color.sticksHairline)
-                        .gridCellUnsizedAxes(.horizontal)
                     if !history.better.isEmpty {
                         historyGroup(title: "BETTER", holes: history.better, more: history.betterMore, color: Color.sticksGreen)
                     }
@@ -634,8 +618,8 @@ struct RecapTabView: View {
         }
     }
 
-    /// One side of the history comparison, a hole per line under the
-    /// card's four column labels. The ordinal keeps the hole from
+    /// One side of the history comparison, a hole per line under its
+    /// own title and four column labels. The ordinal keeps the hole from
     /// reading as part of the score.
     @ViewBuilder
     private func historyGroup(title: String, holes: [RecapHistory.Hole], more: Int, color: Color) -> some View {
@@ -644,6 +628,22 @@ struct RecapTabView: View {
             .kerning(0.5)
             .foregroundStyle(color)
             .padding(.top, 6)
+        GridRow {
+            Text("HOLE")
+                .frame(minWidth: 38, alignment: .leading)
+            Text("THIS ROUND")
+                .gridColumnAlignment(.center)
+            Text("BEFORE")
+                .gridColumnAlignment(.center)
+            Text("CHANGE")
+                .gridColumnAlignment(.trailing)
+        }
+        .font(SticksFont.mono(10))
+        .foregroundStyle(Color.sticksMuted)
+        .accessibilityHidden(true)
+        Divider()
+            .overlay(Color.sticksHairline)
+            .gridCellUnsizedAxes(.horizontal)
         ForEach(holes) { hole in
             GridRow {
                 Text(holeOrdinal(hole.hole))
