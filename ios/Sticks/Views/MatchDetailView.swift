@@ -603,23 +603,15 @@ struct MatchDetailView: View {
 
     private var header: some View {
         let detail = viewModel.detail
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                StatusChip(status: detail?.status ?? match.status)
-                Spacer()
-                Text(dateText)
-                    .font(SticksFont.label(11, weight: .medium))
-                    .kerning(0.6)
-                    .foregroundStyle(Color.sticksMuted)
-            }
-
+        return VStack(alignment: .leading, spacing: 8) {
             // Slice 36: the ⋯ actions menu sits inline next to the
             // title (web parity), not floating in a nav bar.
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
                 Text(match.courseName)
-                    .font(SticksFont.display(30))
+                    .font(SticksFont.display(28))
                     .foregroundStyle(Color.sticksInk)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 8)
 
@@ -629,23 +621,33 @@ struct MatchDetailView: View {
                 }
             }
 
-            Text(summaryLine(detail))
-                .font(SticksFont.label(11, weight: .semibold))
-                .kerning(1.4)
-                .foregroundStyle(Color.sticksMuted)
+            HStack(spacing: 10) {
+                StatusChip(status: detail?.status ?? match.status)
+                Text(dateText)
+                    .font(SticksFont.label(11, weight: .medium))
+                    .kerning(0.6)
+                    .foregroundStyle(Color.sticksMuted)
+            }
 
-            // Slice 63 tweaks: the creator's handle links to their
-            // read-only profile (the caller's own resolves back to the
-            // Stats tab via the profile's isSelf routing).
-            if let creatorUsername = detail?.createdByUsername {
-                createdByLink(
-                    username: creatorUsername,
-                    displayName: detail?.createdByDisplayName,
-                    // Prefer the payload's createdBy.id; older servers omit
-                    // it, so fall back to the seat matched by exact handle.
-                    userId: detail?.createdById
-                        ?? detail?.players.first { $0.username == creatorUsername }?.userId
-                )
+            VStack(alignment: .leading, spacing: 2) {
+                Text(summaryLine(detail))
+                    .font(SticksFont.label(11, weight: .semibold))
+                    .kerning(1.0)
+                    .foregroundStyle(Color.sticksMuted)
+
+                // Slice 63 tweaks: the creator's handle links to their
+                // read-only profile (the caller's own resolves back to the
+                // Stats tab via the profile's isSelf routing).
+                if let creatorUsername = detail?.createdByUsername {
+                    createdByLink(
+                        username: creatorUsername,
+                        displayName: detail?.createdByDisplayName,
+                        // Prefer the payload's createdBy.id; older servers omit
+                        // it, so fall back to the seat matched by exact handle.
+                        userId: detail?.createdById
+                            ?? detail?.players.first { $0.username == creatorUsername }?.userId
+                    )
+                }
             }
         }
     }
@@ -736,7 +738,7 @@ struct MatchDetailView: View {
         // Three tabs on a finished, priced round (Scorecard | Recap |
         // Live odds) only just fit the card width — tighter spacing and
         // shrinkable single-line labels keep "Scorecard" from wrapping.
-        return HStack(spacing: 12) {
+        return HStack(spacing: 24) {
             tabButton(
                 title: "Scorecard",
                 badge: "\(thruCount(detail))/\(detail.holes)",
@@ -759,6 +761,7 @@ struct MatchDetailView: View {
 
             Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) {
             Color.sticksHairline.frame(height: 1)
         }
@@ -802,28 +805,30 @@ struct MatchDetailView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Text(title)
-                        .font(SticksFont.sans(15, weight: .semibold))
-                        .foregroundStyle(isActive ? Color.sticksInk : Color.sticksMuted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .layoutPriority(1)
-                    if let badge {
-                        Text(badge)
-                            .font(SticksFont.mono(10))
-                            .lineLimit(1)
-                            .foregroundStyle(isActive ? Color.sticksGreen : Color.sticksFaint)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                (isActive ? Color.sticksGreen : Color.sticksFaint)
-                                    .opacity(0.1)
-                            )
-                            .clipShape(.capsule)
-                    }
+            // Sized to its own label — equal-width columns squeezed the
+            // "16/18" badge into "16…".
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(SticksFont.sans(15, weight: .semibold))
+                    .foregroundStyle(isActive ? Color.sticksInk : Color.sticksMuted)
+                if let badge {
+                    Text(badge)
+                        .font(SticksFont.mono(10))
+                        .foregroundStyle(isActive ? Color.sticksGreen : Color.sticksFaint)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            (isActive ? Color.sticksGreen : Color.sticksFaint)
+                                .opacity(0.1)
+                        )
+                        .clipShape(.capsule)
                 }
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .frame(height: 22)
+            .padding(.bottom, 10)
+            .overlay(alignment: .bottom) {
                 Rectangle()
                     .fill(isActive ? Color.sticksGreen : Color.clear)
                     .frame(height: 2)

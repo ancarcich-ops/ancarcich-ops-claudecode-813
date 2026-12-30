@@ -45,11 +45,14 @@ struct MatchHeroCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 statColumns
 
-                Rectangle()
-                    .fill(Color.sticksHairline)
-                    .frame(height: 1)
+                // A finished round has no hole in play.
+                if detail.status != .completed {
+                    Rectangle()
+                        .fill(Color.sticksHairline)
+                        .frame(height: 1)
 
-                holeLine
+                    holeLine
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -112,24 +115,24 @@ struct MatchHeroCard: View {
 
         let isNet = MatchDetailMath.isNetMode(detail)
 
-        return Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 12) {
-            GridRow {
-                if isNet {
+        // Gross rounds: one even row. Net rounds: a full 2×2. Either way
+        // no blank cell under Position.
+        return Grid(alignment: .topLeading, horizontalSpacing: 8, verticalSpacing: 12) {
+            if isNet {
+                GridRow {
                     stat("NET", value: MatchDetailMath.netLabel(net), isAccent: (net ?? 0) < -0.05)
-                } else {
                     positionStat(position)
                 }
-                stat("FRONT 9", value: MatchDetailMath.toParLabel(front), isAccent: (front ?? 0) < 0)
-            }
-
-            if isNet || detail.holes == 18 {
                 GridRow {
-                    if isNet {
-                        positionStat(position)
-                    } else {
-                        Color.clear
-                            .gridCellUnsizedAxes([.horizontal, .vertical])
+                    stat("FRONT 9", value: MatchDetailMath.toParLabel(front), isAccent: (front ?? 0) < 0)
+                    if detail.holes == 18 {
+                        stat("BACK 9", value: MatchDetailMath.toParLabel(back), isAccent: (back ?? 0) < 0)
                     }
+                }
+            } else {
+                GridRow {
+                    positionStat(position)
+                    stat("FRONT 9", value: MatchDetailMath.toParLabel(front), isAccent: (front ?? 0) < 0)
                     if detail.holes == 18 {
                         stat("BACK 9", value: MatchDetailMath.toParLabel(back), isAccent: (back ?? 0) < 0)
                     }
@@ -137,10 +140,6 @@ struct MatchHeroCard: View {
             }
         }
     }
-
-    /// Shared minimum cell width — keeps the two columns on a steady
-    /// rhythm even when one holds a short value like "E" or "1st".
-    private static let statMinWidth: CGFloat = 64
 
     private func stat(_ label: String, value: String, isAccent: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -150,7 +149,8 @@ struct MatchHeroCard: View {
                 .monospacedDigit()
                 .foregroundStyle(isAccent ? Color.sticksGreen : Color.sticksInk)
         }
-        .frame(minWidth: Self.statMinWidth, alignment: .leading)
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// "1st" — the number with a smaller ordinal suffix.
@@ -171,7 +171,8 @@ struct MatchHeroCard: View {
                     .foregroundStyle(Color.sticksMuted)
             }
         }
-        .frame(minWidth: Self.statMinWidth, alignment: .leading)
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func statLabel(_ text: String) -> some View {

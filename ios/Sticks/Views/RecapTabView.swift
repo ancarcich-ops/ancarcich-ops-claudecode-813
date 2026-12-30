@@ -885,108 +885,237 @@ enum RecapCardStore {
     }
 }
 
-/// Headline only: score, toPar, the one sentence, a small arc, and the
-/// ends of the scale — birdies and blow-ups. The four sections live in
-/// the tab; repeating them here makes a page on top of a page.
+/// Headline only: score, toPar, the one sentence, a small trend line and
+/// the ends of the scale. Laid out like the web's "Round final" card — the
+/// sheet is sized to its content, so there's no dead space under it.
 struct RecapHeadlineCard: View {
     let recap: RoundRecap
     let courseName: String
     let isOwnSeat: Bool
     let onReadRecap: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var contentHeight: CGFloat = 380
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("FINAL — \(courseName.uppercased())")
-                    .font(SticksFont.mono(10.5))
-                    .kerning(0.8)
-                    .foregroundStyle(Color.sticksMuted)
+            VStack(alignment: .leading, spacing: 0) {
+                titleBar
 
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(recap.headline.score)
-                        .font(SticksFont.display(56, weight: .bold))
+                Rectangle()
+                    .fill(Color.sticksHairline)
+                    .frame(height: 1)
+
+                VStack(alignment: .leading, spacing: 16) {
+                    scoreRow
+
+                    Text(recap.headline.story)
+                        .font(SticksFont.sans(15))
                         .foregroundStyle(Color.sticksInk)
-                    if !recap.headline.toPar.isEmpty {
-                        Text(recap.headline.toPar)
-                            .font(SticksFont.display(22, weight: .semibold))
-                            .foregroundStyle(Color.sticksError)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    chips
+
+                    buttons
+
+                    if !isOwnSeat {
+                        Text("Showing \(recap.seat.displayName)'s card.")
+                            .font(SticksFont.sans(11.5))
+                            .foregroundStyle(Color.sticksFaint)
                     }
-                    Spacer(minLength: 0)
                 }
-
-                Text(recap.headline.story)
-                    .font(SticksFont.sans(15))
-                    .foregroundStyle(Color.sticksInk)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let best = recap.recap.best, let worst = recap.recap.worst {
-                    RecapArcChart(
-                        arc: recap.recap.arc,
-                        best: best,
-                        worst: worst,
-                        selection: .constant(nil),
-                        compact: true
-                    )
-                }
-
-                // Ends of the scale only — "14 bogeys" is a statistic,
-                // not a highlight.
-                HStack(spacing: 8) {
-                    if let birdies = recap.recap.distribution?.birdies, birdies > 0 {
-                        endChip("🔥", RecapFormat.countLabel(birdies, "birdie", "birdies"))
-                    }
-                    if let blowups = recap.recap.distribution?.triplesOrWorse, blowups > 0 {
-                        endChip("💥", RecapFormat.countLabel(blowups, "blow-up", "blow-ups"))
-                    }
-                    Spacer(minLength: 0)
-                }
-
-                Button {
-                    dismiss()
-                    // Let the sheet finish dismissing before the tab
-                    // switches underneath it.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                        onReadRecap()
-                    }
-                } label: {
-                    Text("READ THE RECAP")
-                        .font(SticksFont.sans(14, weight: .semibold))
-                        .foregroundStyle(Color.sticksCream)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 48)
-                        .background(Color.sticksGreen)
-                        .clipShape(.rect(cornerRadius: 12))
-                }
-                .buttonStyle(PressableButtonStyle())
-                .accessibilityHint("Opens the full recap for this round")
-
-                if !isOwnSeat {
-                    Text("Showing \(recap.seat.displayName)'s card.")
-                        .font(SticksFont.sans(11.5))
-                        .foregroundStyle(Color.sticksFaint)
-                }
+                .padding(20)
             }
-            .padding(20)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { height in
+                contentHeight = height
+            }
         }
-        .presentationBackground(Color.sticksBg.opacity(0.94))
-        .presentationDragIndicator(.visible)
-        .presentationDetents([.medium, .large])
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationBackground(Color.sticksCard)
+        .presentationDragIndicator(.hidden)
+        .presentationDetents([.height(contentHeight)])
     }
 
-    private func endChip(_ emoji: String, _ text: String) -> some View {
-        HStack(spacing: 5) {
-            Text(emoji)
-            Text(text.uppercased())
-                .font(SticksFont.mono(11))
-                .kerning(0.4)
-                .foregroundStyle(Color.sticksInk)
+    private var titleBar: some View {
+        HStack(spacing: 12) {
+            Text("ROUND FINAL")
+                .foregroundStyle(Color.sticksGreen)
+                .fixedSize()
+            Spacer(minLength: 0)
+            Text(courseName.uppercased())
+                .foregroundStyle(Color.sticksMuted)
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Color.sticksCard)
-        .clipShape(.capsule)
-        .overlay(Capsule().stroke(Color.sticksHairline, lineWidth: 1))
-        .accessibilityElement(children: .combine)
+        .font(SticksFont.mono(10.5))
+        .kerning(0.8)
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .padding(.bottom, 14)
+    }
+
+    private var scoreRow: some View {
+        HStack(alignment: .center, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(recap.headline.score)
+                    .font(SticksFont.display(56, weight: .bold))
+                    .foregroundStyle(Color.sticksInk)
+                if !recap.headline.toPar.isEmpty {
+                    Text(recap.headline.toPar)
+                        .font(SticksFont.mono(18))
+                        .foregroundStyle(Color.sticksError)
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
+
+            Spacer(minLength: 0)
+
+            if recap.recap.arc.count > 1 {
+                RecapSparkline(values: [0] + recap.recap.arc.map(\.toPar))
+                    .frame(maxWidth: 150)
+                    .frame(height: 54)
+            }
+        }
+    }
+
+    /// Ends of the scale only — "14 bogeys" is a statistic, not a highlight.
+    @ViewBuilder
+    private var chips: some View {
+        let spread = recap.recap.distribution
+        let items: [(String, Color)] = [
+            (spread?.eaglesOrBetter ?? 0, "eagle", "eagles", Color.sticksGreen),
+            (spread?.birdies ?? 0, "birdie", "birdies", Color.sticksGreen),
+            (spread?.doubles ?? 0, "double", "doubles", Color.sticksError),
+            (spread?.triplesOrWorse ?? 0, "triple+", "triple+", Color.sticksError)
+        ]
+        .filter { $0.0 > 0 }
+        .map { (RecapFormat.countLabel($0.0, $0.1, $0.2), $0.3) }
+
+        if !items.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                chipRow(items)
+                ScrollView(.horizontal, showsIndicators: false) { chipRow(items) }
+            }
+        }
+    }
+
+    private func chipRow(_ items: [(String, Color)]) -> some View {
+        HStack(spacing: 8) {
+            ForEach(items, id: \.0) { item in
+                Text(item.0)
+                    .font(SticksFont.mono(11))
+                    .foregroundStyle(item.1)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .overlay(Capsule().stroke(item.1.opacity(0.4), lineWidth: 1))
+                    .fixedSize()
+            }
+        }
+        .padding(1)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 8) {
+            Button {
+                dismiss()
+                // Let the sheet finish dismissing before the tab
+                // switches underneath it.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                    onReadRecap()
+                }
+            } label: {
+                Text("See full recap →")
+                    .font(SticksFont.sans(15, weight: .semibold))
+                    .foregroundStyle(Color.sticksCream)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background(Color.sticksGreen)
+                    .clipShape(.rect(cornerRadius: 10))
+            }
+            .buttonStyle(PressableButtonStyle())
+            .accessibilityHint("Opens the full recap for this round")
+
+            Button {
+                dismiss()
+            } label: {
+                Text("Dismiss")
+                    .font(SticksFont.sans(15))
+                    .foregroundStyle(Color.sticksMuted)
+                    .padding(.horizontal, 14)
+                    .frame(height: 46)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// Cumulative to-par as one smooth filled line — the shape of the round
+/// at a glance. Over par climbs.
+private struct RecapSparkline: View {
+    let values: [Int]
+
+    var body: some View {
+        GeometryReader { geo in
+            let points = points(in: geo.size)
+            let line = smoothPath(points)
+            ZStack {
+                if let first = points.first, let last = points.last {
+                    Path { path in
+                        path.addPath(line)
+                        path.addLine(to: CGPoint(x: last.x, y: geo.size.height))
+                        path.addLine(to: CGPoint(x: first.x, y: geo.size.height))
+                        path.closeSubpath()
+                    }
+                    .fill(LinearGradient(
+                        colors: [Color.sticksInk.opacity(0.18), Color.sticksInk.opacity(0.01)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+
+                    line.stroke(
+                        Color.sticksInk.opacity(0.85),
+                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+                    )
+
+                    Circle()
+                        .fill(Color.sticksInk)
+                        .frame(width: 7, height: 7)
+                        .position(last)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func points(in size: CGSize) -> [CGPoint] {
+        guard values.count > 1 else { return [] }
+        let low = min(values.min() ?? 0, 0)
+        let span = CGFloat(max((values.max() ?? 0) - low, 1))
+        let inset: CGFloat = 4
+        return values.enumerated().map { index, value in
+            CGPoint(
+                x: CGFloat(index) / CGFloat(values.count - 1) * (size.width - inset),
+                y: size.height - inset - CGFloat(value - low) / span * (size.height - inset * 2)
+            )
+        }
+    }
+
+    private func smoothPath(_ points: [CGPoint]) -> Path {
+        Path { path in
+            guard var previous = points.first else { return }
+            path.move(to: previous)
+            for point in points.dropFirst() {
+                let midX = (previous.x + point.x) / 2
+                path.addCurve(
+                    to: point,
+                    control1: CGPoint(x: midX, y: previous.y),
+                    control2: CGPoint(x: midX, y: point.y)
+                )
+                previous = point
+            }
+        }
     }
 }
