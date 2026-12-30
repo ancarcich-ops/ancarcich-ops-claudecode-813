@@ -605,46 +605,57 @@ struct RecapTabView: View {
             section(label.uppercased()) {
                 VStack(alignment: .leading, spacing: 14) {
                     if !history.better.isEmpty {
-                        historyRow(title: "BETTER", holes: history.better, color: Color.sticksGreen)
+                        historyGroup(title: "BETTER", holes: history.better, more: history.betterMore, color: Color.sticksGreen)
                     }
                     if !history.worse.isEmpty {
-                        historyRow(title: "WORSE", holes: history.worse, color: Color.sticksError)
+                        historyGroup(title: "WORSE", holes: history.worse, more: history.worseMore, color: Color.sticksError)
                     }
                 }
             }
         }
     }
 
-    /// One side of the history comparison: "BETTER" over its holes,
-    /// each as "now v before (7th)". A single previous round prints
-    /// the score as-is; an average keeps one decimal. An empty side
-    /// is skipped by the caller — matched-or-beat-everywhere is real.
-    private func historyRow(title: String, holes: [RecapHistory.Hole], color: Color) -> some View {
+    /// One side of the history comparison, a hole per line in four
+    /// columns: ordinal · today · "was" before · signed change. The
+    /// ordinal keeps the hole from reading as part of the score.
+    private func historyGroup(title: String, holes: [RecapHistory.Hole], more: Int, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(SticksFont.mono(10.5))
                 .kerning(0.5)
                 .foregroundStyle(color)
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 118), alignment: .leading)],
-                spacing: 6
-            ) {
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
                 ForEach(holes) { hole in
-                    Text(historyEntry(hole))
-                        .font(SticksFont.mono(12.5, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(color)
+                    GridRow {
+                        Text(holeOrdinal(hole.hole))
+                            .foregroundStyle(Color.sticksMuted)
+                            .frame(minWidth: 38, alignment: .leading)
+                        Text(historyNumber(hole.now))
+                            .fontWeight(.bold)
+                            .gridColumnAlignment(.trailing)
+                        Text("was \(historyBefore(hole))")
+                            .foregroundStyle(Color.sticksMuted)
+                        Text(String(format: "%+.1f", hole.delta ?? (hole.now - hole.before)))
+                            .foregroundStyle(color)
+                            .gridColumnAlignment(.trailing)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
+            }
+            .font(SticksFont.mono(12.5, weight: .semibold))
+            .monospacedDigit()
+            if more > 0 {
+                Text("+\(more) more")
+                    .font(SticksFont.mono(11))
+                    .foregroundStyle(Color.sticksMuted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func historyEntry(_ hole: RecapHistory.Hole) -> String {
-        let before = hole.samples > 1
-            ? String(format: "%.1f", hole.before)
-            : historyNumber(hole.before)
-        return "\(historyNumber(hole.now)) v \(before) (\(holeOrdinal(hole.hole)))"
+    /// One previous round prints as the integer; an average keeps its decimal.
+    private func historyBefore(_ hole: RecapHistory.Hole) -> String {
+        hole.samples > 1 ? String(format: "%.1f", hole.before) : historyNumber(hole.before)
     }
 
     private func historyNumber(_ value: Double) -> String {

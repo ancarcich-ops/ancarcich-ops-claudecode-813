@@ -201,8 +201,8 @@ nonisolated struct RecapSwing: Decodable {
 }
 
 /// "Against your history here" — the server's per-hole comparison
-/// against your previous rounds at this course. `better`/`worse` are
-/// pre-sorted biggest change first; render them in the order given.
+/// against your previous rounds at this course. `better`/`worse` arrive
+/// capped and in hole order; render them exactly as given.
 /// `kind` and `rounds` only feed the heading (`historyLabel`) and are
 /// never rendered as rows. Only ever present for the caller's own seat.
 nonisolated struct RecapHistory: Decodable {
@@ -210,6 +210,9 @@ nonisolated struct RecapHistory: Decodable {
     let kind: String?
     let better: [Hole]
     let worse: [Hole]
+    /// Holes the server's cap held back on each side.
+    let betterMore: Int
+    let worseMore: Int
 
     /// One hole you played better (`delta < 0`) or worse than before.
     /// `before` is the previous score, or the mean of them once
@@ -237,7 +240,7 @@ nonisolated struct RecapHistory: Decodable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case rounds, kind, better, worse
+        case rounds, kind, better, worse, betterMore, worseMore
     }
 
     init(from decoder: Decoder) throws {
@@ -246,5 +249,7 @@ nonisolated struct RecapHistory: Decodable {
         kind = try? container.decodeIfPresent(String.self, forKey: .kind)
         better = (try? container.decodeIfPresent([Hole].self, forKey: .better)) ?? []
         worse = (try? container.decodeIfPresent([Hole].self, forKey: .worse)) ?? []
+        betterMore = (try? container.decodeIfPresent(Int.self, forKey: .betterMore)) ?? 0
+        worseMore = (try? container.decodeIfPresent(Int.self, forKey: .worseMore)) ?? 0
     }
 }
