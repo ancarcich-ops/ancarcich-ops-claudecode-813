@@ -439,7 +439,7 @@ struct MatchListView: View {
                 .font(SticksFont.display(24, weight: .bold))
                 .foregroundStyle(Color.sticksInk)
 
-            Text("No rounds on the board yet. Post a tee time\nto start the round.")
+            Text("No active or upcoming rounds. Post a tee time\nto start the round.")
                 .font(SticksFont.sans(15))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Color.sticksMuted)
