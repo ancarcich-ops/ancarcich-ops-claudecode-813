@@ -17,6 +17,8 @@ struct MatchListView: View {
     @State private var viewModel = MatchListViewModel()
     @State private var path = NavigationPath()
     @State private var showsCreate = false
+    @State private var showsCreateTournament = false
+    @State private var tournamentsViewModel = TournamentsViewModel()
 
     /// The stale round currently shown in the "needs your attention"
     /// alert — nil when no alert is up.
@@ -39,7 +41,7 @@ struct MatchListView: View {
                     if visibleMatches.isEmpty {
                         switch groupFilter.mode {
                         case .all:
-                            emptyView
+                            quietFeedEmpty
                         case .publicOnly:
                             filterEmptyView(
                                 title: "No public rounds yet.",
@@ -60,6 +62,9 @@ struct MatchListView: View {
             .navigationDestination(for: MatchSummary.self) { match in
                 MatchDetailView(match: match, session: session)
             }
+            .navigationDestination(for: TournamentRoute.self) { route in
+                TournamentDetailView(tournamentId: route.id, user: user, session: session)
+            }
             // Slice 63 tweaks: match detail's "created by" pushes a
             // member profile from this stack too. The caller's own
             // profile pops and hops to the Stats tab.
@@ -76,6 +81,12 @@ struct MatchListView: View {
                 )
             }
             .toolbar(.hidden, for: .navigationBar)
+        }
+        .sheet(isPresented: $showsCreateTournament) {
+            CreateTournamentView(viewModel: tournamentsViewModel, session: session) { id in
+                showsCreateTournament = false
+                path.append(TournamentRoute(id: id))
+            }
         }
         .fullScreenCover(isPresented: $showsCreate) {
             CreateMatchView(user: user, session: session) { matchId in
@@ -298,17 +309,32 @@ struct MatchListView: View {
                         showsLiveDot: true,
                         isFirst: true
                     )
-                }
-                if !upcomingMatches.isEmpty {
-                    matchSection(
-                        title: "Upcoming",
-                        matches: upcomingMatches,
-                        isFirst: liveMatches.isEmpty
-                    )
+                    if !upcomingMatches.isEmpty {
+                        matchSection(
+                            title: "Upcoming",
+                            matches: upcomingMatches,
+                            isFirst: false
+                        )
+                    }
+                } else {
+                    // No live rounds: the web feed leads with Upcoming —
+                    // a quiet-day card when nothing is booked, and the
+                    // new-tournament button in the header either way.
+                    upcomingHeader
+                    if upcomingMatches.isEmpty {
+                        quietDayCard
+                    } else {
+                        matchSection(
+                            title: "Upcoming",
+                            matches: upcomingMatches,
+                            isFirst: true,
+                            showsHeader: false
+                        )
+                    }
                 }
                 if !recentMatches.isEmpty {
                     matchSection(
-                        title: "Recent",
+                        title: "Past rounds",
                         matches: recentMatches,
                         isFirst: liveMatches.isEmpty && upcomingMatches.isEmpty
                     )
@@ -328,21 +354,24 @@ struct MatchListView: View {
         title: String,
         matches: [MatchSummary],
         showsLiveDot: Bool = false,
-        isFirst: Bool
+        isFirst: Bool,
+        showsHeader: Bool = true
     ) -> some View {
-        HStack(spacing: 7) {
-            if showsLiveDot {
-                PulsingDot()
+        if showsHeader {
+            HStack(spacing: 7) {
+                if showsLiveDot {
+                    PulsingDot()
+                }
+                Text(title)
+                    .font(SticksFont.label(12))
+                    .kerning(1.8)
+                    .textCase(.uppercase)
+                    .foregroundStyle(showsLiveDot ? Color.sticksGreen : Color.sticksMuted)
             }
-            Text(title)
-                .font(SticksFont.label(12))
-                .kerning(1.8)
-                .textCase(.uppercase)
-                .foregroundStyle(showsLiveDot ? Color.sticksGreen : Color.sticksMuted)
+            .padding(.leading, 4)
+            // Section gap (24pt) minus the stack's 10pt row spacing.
+            .padding(.top, isFirst ? 0 : 14)
         }
-        .padding(.leading, 4)
-        // Section gap (24pt) minus the stack's 10pt row spacing.
-        .padding(.top, isFirst ? 0 : 14)
 
         ForEach(matches) { match in
             // Live cards carry "+ PICK" chips, so none of them can
@@ -357,6 +386,113 @@ struct MatchListView: View {
             .onTapGesture { path.append(match) }
             .accessibilityAddTraits(.isButton)
             .tutorialAnchor(match.id == firstVisibleMatchId ? TutorialAnchor.homeFirstCard : nil)
+        }
+    }
+
+    // MARK: - Quiet day (no live rounds)
+
+    /// "Upcoming" header with the new-tournament action, as on the web.
+    private var upcomingHeader: some View {
+        HStack(spacing: 10) {
+            Text("Upcoming")
+                .font(SticksFont.label(12))
+                .kerning(1.8)
+                .textCase(.uppercase)
+                .foregroundStyle(Color.sticksMuted)
+                .padding(.leading, 4)
+
+            Spacer()
+
+            Button {
+                showsCreateTournament = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 12, weight: .bold))
+                    Text("New tournament")
+                        .font(SticksFont.sans(13.5, weight: .semibold))
+                }
+                .foregroundStyle(Color.sticksInk)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(Color.sticksCard)
+                .clipShape(.rect(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(Color.sticksHairline, lineWidth: 1)
+                )
+                .contentShape(.rect)
+            }
+            .buttonStyle(PressableButtonStyle())
+            .accessibilityLabel("New tournament")
+        }
+    }
+
+    /// The web's empty-upcoming card, with today's weekday. Post a
+    /// round opens the same creator as the header's + New round.
+    private var quietDayCard: some View {
+        VStack(spacing: 14) {
+            FlagInHoleMark()
+                .padding(.top, 6)
+
+            Text("Quiet \(Self.weekdayName).")
+                .font(SticksFont.display(24, weight: .bold))
+                .foregroundStyle(Color.sticksInk)
+
+            Text("No rounds on the board yet. Post a tee time\nto start the round.")
+                .font(SticksFont.sans(15))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Color.sticksMuted)
+
+            Button {
+                showsCreate = true
+            } label: {
+                HStack(spacing: 8) {
+                    Text("Post a round")
+                        .font(SticksFont.sans(15, weight: .semibold))
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(Color.sticksCream)
+                .padding(.horizontal, 22)
+                .frame(height: 46)
+                .background(Color.sticksGreen)
+                .clipShape(.rect(cornerRadius: 10))
+                .contentShape(.rect)
+            }
+            .buttonStyle(PressableButtonStyle())
+            .padding(.top, 2)
+        }
+        .padding(.vertical, 26)
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity)
+        .background(Color.sticksCard)
+        .clipShape(.rect(cornerRadius: SticksMetrics.cardRadius))
+        .overlay(
+            RoundedRectangle(cornerRadius: SticksMetrics.cardRadius)
+                .stroke(Color.sticksHairline, lineWidth: 1)
+        )
+    }
+
+    /// Today, spelled out — "Quiet Wednesday." on a Wednesday.
+    private static var weekdayName: String {
+        let weekday = Calendar.current.component(.weekday, from: .now)
+        return Calendar.current.weekdaySymbols[(weekday - 1 + 7) % 7]
+    }
+
+    /// A brand-new feed (no rounds at all): the quiet card under the
+    /// Upcoming header, matching the web, instead of a bare empty state.
+    private var quietFeedEmpty: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                upcomingHeader
+                quietDayCard
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+        }
+        .refreshable {
+            await viewModel.load(session: session, group: groupFilter.groupQueryValue)
         }
     }
 
@@ -434,6 +570,37 @@ struct MatchListView: View {
 }
 
 // MARK: - Pieces
+
+/// Flagstick-in-the-hole drawing for the quiet-day card — an ellipse
+/// for the hole, a pole, and a triangular flag, like the web's.
+private struct FlagInHoleMark: View {
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Ellipse()
+                .stroke(Color.sticksInk.opacity(0.55), lineWidth: 1.6)
+                .frame(width: 62, height: 15)
+                .offset(y: 30)
+
+            Path { path in
+                path.move(to: CGPoint(x: 31, y: 31))
+                path.addLine(to: CGPoint(x: 31, y: 2))
+            }
+            .stroke(Color.sticksGreen, lineWidth: 2.4)
+            .frame(width: 62, height: 38)
+
+            Path { path in
+                path.move(to: CGPoint(x: 31, y: 2))
+                path.addLine(to: CGPoint(x: 52, y: 8.5))
+                path.addLine(to: CGPoint(x: 31, y: 15))
+                path.closeSubpath()
+            }
+            .fill(Color.sticksGreen.mix(with: .white, by: 0.3))
+            .frame(width: 62, height: 38)
+        }
+        .frame(width: 62, height: 45)
+        .accessibilityHidden(true)
+    }
+}
 
 private struct PulsingDot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
