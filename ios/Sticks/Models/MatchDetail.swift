@@ -87,12 +87,22 @@ nonisolated struct MatchDetailPlayer: Identifiable, Hashable {
     /// payload was built isn't listed here — `holesInPlayOrder` appends
     /// such holes rather than dropping them.
     let scoreOrder: [Int]
+    /// Server competition rank: 1-based, ties share a rank (never
+    /// renumbered), 0 = unfinished. nil when the server sent none —
+    /// callers then fall back to the legacy local computation.
+    let rank: Int?
+    /// True when another player shares this player's rank.
+    let isTied: Bool
+    /// Server net total (absolute strokes: gross less allowance, or
+    /// gross itself in GROSS rounds) — the basis of `rank`. nil absent.
+    let netTotal: Double?
 }
 
 extension MatchDetailPlayer: Decodable {
     private enum CodingKeys: String, CodingKey {
         case id, userId, username, displayName, handicap, seat, team, avatarUrl
         case scoresByHole, scoreOrder
+        case rank, isTied, netTotal
     }
 
     init(from decoder: Decoder) throws {
@@ -126,6 +136,9 @@ extension MatchDetailPlayer: Decodable {
 
         // NOT sorted — its whole value is the order the holes were played.
         scoreOrder = (try? container.decodeIfPresent([Int].self, forKey: .scoreOrder)) ?? []
+        rank = try? container.decodeIfPresent(Int.self, forKey: .rank)
+        isTied = (try? container.decodeIfPresent(Bool.self, forKey: .isTied)) ?? false
+        netTotal = try? container.decodeIfPresent(Double.self, forKey: .netTotal)
     }
 }
 

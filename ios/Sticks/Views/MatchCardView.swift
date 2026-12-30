@@ -292,11 +292,22 @@ struct MatchCardView: View {
     // per player — rank, identity, TO PAR, the hole-by-hole score chips,
     // and FRONT/BACK/TOTAL summary pills.
     @ViewBuilder private var finalBody: some View {
-        if match.players.count > 1, let winner = MatchCardMath.winner(of: match) {
-            WinnerBand(
-                name: winner.displayName,
-                diff: MatchCardMath.grossToPar(for: winner, in: match)
-            )
+        // Solo rounds show no winner. A shared rank 1 reads as a tie.
+        if match.players.count > 1 {
+            let winners = MatchCardMath.winners(of: match)
+            if winners.count == 1, let winner = winners.first {
+                WinnerBand(
+                    label: "WINNER",
+                    name: winner.displayName,
+                    diff: MatchCardMath.grossToPar(for: winner, in: match)
+                )
+            } else if winners.count > 1 {
+                WinnerBand(
+                    label: "TIED",
+                    name: "Tied \u{2014} " + MatchCardMath.tiedNames(winners.map(\.displayName)),
+                    diff: MatchCardMath.grossToPar(for: winners[0], in: match)
+                )
+            }
         }
 
         VStack(alignment: .leading, spacing: 12) {
@@ -632,6 +643,20 @@ private struct FinalPlayerBlock: View {
                 .foregroundStyle(Color.sticksInk)
                 .lineLimit(1)
 
+            if MatchCardMath.isEffectivelyTied(player, in: match), rank != nil {
+                Text("Tie")
+                    .font(SticksFont.mono(8))
+                    .kerning(0.6)
+                    .foregroundStyle(Color.sticksGold)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Color.sticksGold.opacity(0.1))
+                    .clipShape(.capsule)
+                    .overlay(
+                        Capsule().stroke(Color.sticksGold.opacity(0.3), lineWidth: 1)
+                    )
+            }
+
             if let handicap = player.handicap {
                 Text("HCP \(handicap, specifier: "%.1f")")
                     .font(SticksFont.mono(10))
@@ -875,13 +900,14 @@ private struct HoleDotRow: View {
 // MARK: - Winner band
 
 private struct WinnerBand: View {
+    let label: String
     let name: String
     let diff: Int?
 
     var body: some View {
         ZStack {
             HStack {
-                Text("WINNER")
+                Text(label)
                     .font(SticksFont.mono(10, weight: .medium))
                     .kerning(1)
                 Spacer()
@@ -1093,6 +1119,16 @@ nonisolated enum MatchCardMath {
     /// holes played so far — the same per-hole allocation sum as
     /// MatchDetailMath.netToPar (slice 77), via the shared helper.
     static func netToPar(for player: MatchPlayerSummary, in match: MatchSummary) -> Double? {
+        if let netTotal = player.netTotal {
+            var parSum = 0
+            var played = false
+            for index in 0 ..< match.holes
+            where player.scoresByHole[match.holeNumber(at: index)] != nil {
+                parSum += match.par(at: index)
+                played = true
+            }
+            if played { return netTotal - Double(parSum) }
+        }
         guard match.holes > 0,
               let gross = grossToPar(for: player, in: match) else { return nil }
         let handicap = player.handicap ?? 0
@@ -1118,26 +1154,52 @@ nonisolated enum MatchCardMath {
         return Double(grossToPar(for: player, in: match) ?? 0)
     }
 
-    /// 1-based rank by the mode's metric, lowest best; ties share the
-    /// lower rank.
-    static func position(of player: MatchPlayerSummary, in match: MatchSummary) -> Int {
+    /// Display position. Server rank wins when sent: ties share it
+    /// (never renumbered) and 0 = unfinished gets no position.
+    /// Legacy local computation only when the server sent no rank.
+    static func position(of player: MatchPlayerSummary, in match: MatchSummary) -> Int? {
+        if let rank = player.rank { return rank > 0 ? rank : nil }
         let mine = rankMetric(for: player, in: match)
         let better = match.players.filter { rankMetric(for: $0, in: match) < mine - 0.000001 }.count
         return better + 1
     }
 
-    /// Winner of a completed match — rank-1 player under the mode's
-    /// metric (net in net modes, matching the web's winner band), ties
-    /// broken by the lowest seat. nil when nobody has a score.
-    static func winner(of match: MatchSummary) -> MatchPlayerSummary? {
-        let ranked: [(player: MatchPlayerSummary, metric: Double)] = match.players.compactMap { player in
-            guard grossToPar(for: player, in: match) != nil else { return nil }
-            return (player, rankMetric(for: player, in: match))
+    /// Winner(s) of a completed match — every rank-1 player under the
+    /// server's competition ranking (two or more on a tie). Falls back
+    /// to the legacy best-metric scorers when no server rank was sent.
+    /// Empty when nobody has a score.
+    static func winners(of match: MatchSummary) -> [MatchPlayerSummary] {
+        if match.players.contains(where: { $0.rank != nil }) {
+            return match.players.filter { $0.rank == 1 }
         }
-        return ranked.min {
-            if $0.metric != $1.metric { return $0.metric < $1.metric }
-            return ($0.player.seat ?? Int.max) < ($1.player.seat ?? Int.max)
-        }?.player
+        let scored = match.players.filter { grossToPar(for: $0, in: match) != nil }
+        guard let best = scored.map({ rankMetric(for: $0, in: match) }).min() else { return [] }
+        return scored.filter { abs(rankMetric(for: $0, in: match) - best) < 0.000001 }
+    }
+
+    /// Whether to badge this player as tied. Server `isTied` when a
+    /// server rank was sent; otherwise (legacy payloads) computed: a
+    /// scored player sharing the mode's metric with another player.
+    static func isEffectivelyTied(_ player: MatchPlayerSummary, in match: MatchSummary) -> Bool {
+        if player.rank != nil { return player.isTied }
+        guard grossToPar(for: player, in: match) != nil else { return false }
+        let mine = rankMetric(for: player, in: match)
+        return match.players.contains {
+            $0.id != player.id
+                && grossToPar(for: $0, in: match) != nil
+                && abs(rankMetric(for: $0, in: match) - mine) < 0.000001
+        }
+    }
+
+    /// "Brett & Hunnam" / "A, B & C" for the tied-winners band.
+    static func tiedNames(_ names: [String]) -> String {
+        switch names.count {
+        case 0: return ""
+        case 1: return names[0]
+        case 2: return names[0] + " & " + names[1]
+        default:
+            return names.dropLast().joined(separator: ", ") + " & " + (names.last ?? "")
+        }
     }
 
     /// ONE momentum chip when earned, in priority order:

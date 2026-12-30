@@ -197,16 +197,10 @@ struct StandingsCard: View {
     }
 
     /// The current leader(s): rank-1 players with at least one score.
+    /// Server rank when sent (a tie leads jointly); legacy metric else.
     private func leaderIds(ranked: [MatchDetailPlayer]) -> Set<String> {
         let scored = ranked.filter { MatchDetailMath.holesPlayed(for: $0, in: detail) > 0 }
-        guard let best = scored.first.map({ MatchDetailMath.rankMetric(for: $0, in: detail) }) else {
-            return []
-        }
-        return Set(
-            scored
-                .filter { abs(MatchDetailMath.rankMetric(for: $0, in: detail) - best) < 0.000001 }
-                .map(\.id)
-        )
+        return Set(MatchDetailMath.winners(in: detail).map(\.id)).intersection(Set(scored.map(\.id)))
     }
 
     /// Linked seats push the member's read-only profile; unlinked guest
@@ -239,7 +233,11 @@ struct StandingsCard: View {
                 .lineLimit(1)
 
             if isLeader {
-                LeadChip()
+                if MatchDetailMath.isEffectivelyTied(player, in: detail) {
+                    TieChip()
+                } else {
+                    LeadChip()
+                }
             }
 
             Spacer(minLength: 8)
@@ -516,6 +514,23 @@ private struct StandingsAvatar: View {
         let parts = player.displayName.split(separator: " ").prefix(2)
         let letters = parts.compactMap { $0.first.map(String.init) }
         return letters.isEmpty ? "?" : letters.joined().uppercased()
+    }
+}
+
+/// Gold "Tie" chip on a jointly-leading player's row.
+private struct TieChip: View {
+    var body: some View {
+        Text("Tie")
+            .font(SticksFont.mono(8))
+            .kerning(0.8)
+            .foregroundStyle(Color.sticksGold)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(Color.sticksGold.opacity(0.1))
+            .clipShape(.capsule)
+            .overlay(
+                Capsule().stroke(Color.sticksGold.opacity(0.3), lineWidth: 1)
+            )
     }
 }
 

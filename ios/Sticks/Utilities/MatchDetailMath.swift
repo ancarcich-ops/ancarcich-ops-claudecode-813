@@ -106,10 +106,22 @@ nonisolated enum MatchDetailMath {
         return base + (index < extra ? 1 : 0)
     }
 
-    /// NET = gross-to-par minus the strokes actually received on the holes
-    /// played so far. Matches the web, which sums per-hole allocations
-    /// rather than pro-rating the handicap.
+    /// NET to-par for display. Prefers the server's `netTotal` (absolute
+    /// net strokes, already reflecting any tournament allowance such as
+    /// 90%) converted against the pars of the holes scored; never
+    /// recomputes a net total the server already sent. Falls back to
+    /// gross-to-par minus strokes received per-hole on older payloads.
     static func netToPar(for player: MatchDetailPlayer, in detail: MatchDetail) -> Double? {
+        if let netTotal = player.netTotal {
+            var parSum = 0
+            var played = false
+            for index in 0 ..< detail.holes
+            where player.scoresByHole[detail.holeNumber(at: index)] != nil {
+                parSum += detail.par(at: index)
+                played = true
+            }
+            if played { return netTotal - Double(parSum) }
+        }
         guard detail.holes > 0,
               let gross = grossToPar(for: player, in: detail) else { return nil }
         let handicap = player.handicap ?? 0
@@ -126,8 +138,9 @@ nonisolated enum MatchDetailMath {
         return Double(gross - received)
     }
 
-    /// Ranking metric — net in net modes, gross otherwise; players with
-    /// no scores rank as even (0).
+    /// Legacy local ranking metric — net in net modes, gross otherwise;
+    /// players with no scores rank as even (0). Only used when the
+    /// server sent no `rank`; server rank is authoritative.
     static func rankMetric(for player: MatchDetailPlayer, in detail: MatchDetail) -> Double {
         if isNetMode(detail) {
             return netToPar(for: player, in: detail) ?? 0
@@ -135,19 +148,56 @@ nonisolated enum MatchDetailMath {
         return Double(grossToPar(for: player, in: detail) ?? 0)
     }
 
-    /// 1-based rank among all players by the mode's metric, lowest best;
-    /// ties share the lower rank. nil when the player isn't in the match.
+    /// Display position. Server rank wins when sent: ties share it
+    /// (never renumbered) and 0 means unfinished — no position at all.
+    /// Legacy local computation only for payloads with no server rank.
+    /// nil when the player isn't in the match.
     static func position(of playerId: String, in detail: MatchDetail) -> Int? {
         guard let me = detail.players.first(where: { $0.id == playerId }) else { return nil }
+        if let rank = me.rank { return rank > 0 ? rank : nil }
         let mine = rankMetric(for: me, in: detail)
         let better = detail.players.filter { rankMetric(for: $0, in: detail) < mine - 0.000001 }.count
         return better + 1
     }
 
-    /// Players sorted for standings — by the mode's metric ascending,
-    /// ties broken by seat.
+    /// Current leader(s) — every player at rank 1 (two or more on a
+    /// tie), or the legacy best-metric scorers on older payloads.
+    static func winners(in detail: MatchDetail) -> [MatchDetailPlayer] {
+        if detail.players.contains(where: { $0.rank != nil }) {
+            return detail.players.filter { $0.rank == 1 }
+        }
+        let scored = detail.players.filter { holesPlayed(for: $0, in: detail) > 0 }
+        guard let best = scored.map({ rankMetric(for: $0, in: detail) }).min() else { return [] }
+        return scored.filter { abs(rankMetric(for: $0, in: detail) - best) < 0.000001 }
+    }
+
+    /// Whether to badge this player as tied. Server `isTied` when a
+    /// server rank was sent; otherwise (legacy payloads) computed: a
+    /// scored player sharing the mode's metric with another player.
+    static func isEffectivelyTied(_ player: MatchDetailPlayer, in detail: MatchDetail) -> Bool {
+        if player.rank != nil { return player.isTied }
+        guard grossToPar(for: player, in: detail) != nil else { return false }
+        let mine = rankMetric(for: player, in: detail)
+        return detail.players.contains {
+            $0.id != player.id
+                && grossToPar(for: $0, in: detail) != nil
+                && abs(rankMetric(for: $0, in: detail) - mine) < 0.000001
+        }
+    }
+
+    /// Players sorted for standings. Server rank when sent (ties share
+    /// a rank, unfinished rank-0 players last), ties broken by seat;
+    /// otherwise the mode's metric ascending.
     static func rankedPlayers(in detail: MatchDetail) -> [MatchDetailPlayer] {
-        detail.players.sorted { a, b in
+        if detail.players.contains(where: { $0.rank != nil }) {
+            return detail.players.sorted { a, b in
+                let aRank = (a.rank ?? 0) > 0 ? (a.rank ?? 0) : Int.max
+                let bRank = (b.rank ?? 0) > 0 ? (b.rank ?? 0) : Int.max
+                if aRank != bRank { return aRank < bRank }
+                return (a.seat ?? Int.max) < (b.seat ?? Int.max)
+            }
+        }
+        return detail.players.sorted { a, b in
             let aMetric = rankMetric(for: a, in: detail)
             let bMetric = rankMetric(for: b, in: detail)
             if aMetric != bMetric { return aMetric < bMetric }
