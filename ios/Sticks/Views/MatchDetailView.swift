@@ -118,7 +118,14 @@ struct MatchDetailView: View {
                                 }
                                 if selectedTab == .recap, let recap = viewModel.recapPayload {
                                     // Recap tab: the whole post-round recap.
-                                    RecapTabView(recap: recap, detail: detail)
+                                    RecapTabView(
+                                        recap: recap,
+                                        detail: detail,
+                                        sideGames: viewModel.response?.sideGames ?? [],
+                                        teamConfig: TeamVsTeamConfig.decode(
+                                            from: viewModel.response?.sideGameConfigs["TEAM_VS_TEAM"]
+                                        )
+                                    )
                                 } else if selectedTab == .liveOdds,
                                    isMarketPriced(detail),
                                    let odds = viewModel.response?.odds {
@@ -897,6 +904,9 @@ struct MatchDetailView: View {
                 detail: detail,
                 probabilities: viewModel.response?.odds?.probabilities ?? [:],
                 sideGames: viewModel.response?.sideGames ?? [],
+                teamConfig: TeamVsTeamConfig.decode(
+                    from: viewModel.response?.sideGameConfigs["TEAM_VS_TEAM"]
+                ),
                 onRecordEvents: detail.canEnterScores && detail.status != .completed
                     ? { game in eventEditorGame = game }
                     : nil,

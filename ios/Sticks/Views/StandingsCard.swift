@@ -22,6 +22,7 @@ struct StandingsCard: View {
     /// Win probabilities keyed by matchPlayerId — empty hides bars/%/trend.
     let probabilities: [String: Double]
     let sideGames: [SideGame]
+    var teamConfig: TeamVsTeamConfig? = nil
     /// Slice 50: opens the per-hole event editor for event-driven games
     /// (Snake, BBB, Match press). Nil hides the button — spectators
     /// and completed rounds.
@@ -124,7 +125,7 @@ struct StandingsCard: View {
 
             Spacer()
 
-            if !probabilities.isEmpty {
+            if !probabilities.isEmpty, detail.status != .completed {
                 HStack(spacing: 5) {
                     RepricingDot()
                     Text("REPRICING")
@@ -431,8 +432,17 @@ struct StandingsCard: View {
                             .fill(Color.sticksHairline)
                             .frame(height: 1)
                     }
-                    leaderboardRow(row)
+                    if board.kind == "TEAM_VS_TEAM" {
+                        TeamStandingRow(row: row)
+                            .padding(.vertical, 8)
+                    } else {
+                        leaderboardRow(row)
+                    }
                 }
+            }
+
+            if board.kind == "TEAM_VS_TEAM" {
+                TeamHolesDisclosure(board: board, config: teamConfig, detail: detail)
             }
         }
     }

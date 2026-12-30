@@ -83,6 +83,8 @@ enum RecapFormat {
 struct RecapTabView: View {
     let recap: RoundRecap
     let detail: MatchDetail
+    let sideGames: [SideGame]
+    let teamConfig: TeamVsTeamConfig?
 
     @Environment(\.openURL) private var openURL
     /// Which opponent's swings are showing — nearest finish first, so
@@ -108,6 +110,7 @@ struct RecapTabView: View {
         VStack(alignment: .leading, spacing: 20) {
             headlineCard
             netRecapLine
+            TeamGamesCard(detail: detail, sideGames: sideGames, config: teamConfig)
             swingsSection
             theRoundSection
             scoringSection
