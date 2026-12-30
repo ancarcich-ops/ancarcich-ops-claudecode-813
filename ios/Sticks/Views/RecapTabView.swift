@@ -695,9 +695,12 @@ struct RecapTabView: View {
 /// playing order. ABOVE PAR IS UP — the line follows the number it
 /// draws: a round that got worse climbs.
 ///
-/// Straight segments, deliberately: a smoothed curve can overshoot its
-/// endpoints and invent a birdie between two pars. Best runs solid
-/// green; worst runs dashed — red alone isn't the cue the commonest
+/// Drawn like the web's recap graph: a smoothed curve (Catmull-Rom,
+/// sampled and clamped so it can never overshoot a segment's
+/// endpoints and invent a par-break between two holes), a shaded
+/// area down to the dashed par line, hollow markers, and the best
+/// stretch picked out solid green and the worst dashed red over a
+/// dark base line — red alone isn't the cue the commonest
 /// colourblindness can separate. The hole readout lives UNDER the
 /// chart, fixed, where it's always legible; idle it doubles as legend.
 struct RecapArcChart: View {
@@ -737,47 +740,57 @@ struct RecapArcChart: View {
                         .font(SticksFont.mono(8.5))
                         .kerning(0.6)
                         .foregroundStyle(Color.sticksFaint)
-                        .position(x: geo.size.width - 2, y: layout.y(for: 0) - 8)
+                        .position(x: geo.size.width - 12, y: layout.y(for: 0) - 8)
 
-                    // Highlight segments under the dots and line.
                     if arc.count > 1 {
+                        let smoothed = smoothedPoints(layout)
+
+                        // Shaded area between the curve and par.
+                        Path { path in
+                            addSmoothed(smoothed, from: 0, to: arc.count - 1, layout: layout, to: &path)
+                            let firstX = layout.x(for: 0)
+                            let lastX = layout.x(for: arc.count - 1)
+                            let parY = layout.y(for: 0)
+                            path.addLine(to: CGPoint(x: lastX, y: parY))
+                            path.addLine(to: CGPoint(x: firstX, y: parY))
+                            path.closeSubpath()
+                        }
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.sticksMuted.opacity(0.30), Color.sticksMuted.opacity(0.04)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+
+                        // The base line, then the stretches picked out over it.
+                        Path { path in
+                            addSmoothed(smoothed, from: 0, to: arc.count - 1, layout: layout, to: &path)
+                        }
+                        .stroke(Color.sticksInk.opacity(0.85), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+
                         Path { path in
                             addRange(layout, bestRange, to: &path)
                         }
-                        .stroke(Color.sticksGreen, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .stroke(Color.sticksGreen, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
 
                         Path { path in
                             addRange(layout, worstRange, to: &path)
                         }
                         .stroke(
                             Color.sticksError,
-                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [5, 4])
+                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [5, 4])
                         )
 
-                        // The joining line — only joining the dots.
-                        Path { path in
-                            for (index, point) in arc.enumerated() {
-                                let p = layout.point(for: index, value: point.toPar)
-                                if index == 0 {
-                                    path.move(to: p)
-                                } else {
-                                    path.addLine(to: p)
-                                }
-                            }
-                        }
-                        .stroke(Color.sticksMuted.opacity(0.5), style: StrokeStyle(lineWidth: 1.5))
-
-                        // One dot per hole — the data.
+                        // One hollow marker per hole — the data.
                         ForEach(arc.indices, id: \.self) { index in
-                            let p = layout.point(for: index, value: arc[index].toPar)
+                            let point = layout.point(for: index, value: arc[index].toPar)
+                            let isSelected = selected == index
                             Circle()
-                                .fill(
-                                    selected == index
-                                        ? Color.sticksInk
-                                        : (arc[index].toPar > 0 ? Color.sticksError : Color.sticksGreen)
-                                )
-                                .frame(width: selected == index ? 10 : 7, height: selected == index ? 10 : 7)
-                                .position(p)
+                                .fill(isSelected ? Color.sticksInk : Color.sticksCard)
+                                .overlay(Circle().stroke(Color.sticksInk, lineWidth: 2))
+                                .frame(width: isSelected ? 10 : 8, height: isSelected ? 10 : 8)
+                                .position(point)
                         }
                     }
                 }
@@ -790,7 +803,7 @@ struct RecapArcChart: View {
                         .onEnded { _ in }
                 )
             }
-            .frame(height: compact ? 80 : 170)
+            .frame(height: compact ? 80 : 180)
 
             if !compact {
                 if arc.isEmpty {
@@ -820,21 +833,26 @@ struct RecapArcChart: View {
                     }
                     .frame(height: 16)
 
-                    // X labels from `hole`, in playing order — off the
-                    // tenth this reads 10 … 18, 1 … 9. Not sorted.
-                    HStack {
-                        ForEach(arc.indices, id: \.self) { index in
-                            Spacer(minLength: 0)
-                            if labelIndexes.contains(index) {
+                    // X labels centred under their points, from `hole`
+                    // in playing order — off the tenth this reads
+                    // 10 … 18, 1 … 9. Not sorted.
+                    GeometryReader { geo in
+                        let labelLayout = ArcLayout(
+                            arc: arc,
+                            size: CGSize(width: geo.size.width, height: 16)
+                        )
+                        ZStack {
+                            ForEach(labelIndexes.sorted(), id: \.self) { index in
                                 Text("\(arc[index].hole)")
                                     .font(SticksFont.mono(9))
                                     .foregroundStyle(
                                         selected == index ? Color.sticksInk : Color.sticksFaint
                                     )
+                                    .position(x: labelLayout.x(for: index), y: 8)
                             }
                         }
-                        Spacer(minLength: 0)
                     }
+                    .frame(height: 16)
                 }
             }
         }
@@ -862,18 +880,105 @@ struct RecapArcChart: View {
         return "Round arc across \(arc.count) holes, from \(RecapFormat.vsPar(first.toPar)) at hole \(first.hole) to \(RecapFormat.vsPar(last.toPar)) at hole \(last.hole)."
     }
 
+    /// The curve through every point, sampled per segment and tagged
+    /// with its segment so a stretch can take just its own piece.
+    /// Each sample's y is clamped between its segment's endpoints —
+    /// the curve may round a corner but never travel past either end,
+    /// so it can't invent a score that no hole produced.
+    private func smoothedPoints(_ layout: ArcLayout) -> [(segment: Int, point: CGPoint)] {
+        guard arc.count > 1 else { return [] }
+        var points: [(segment: Int, point: CGPoint)] = []
+        for segment in 0 ..< (arc.count - 1) {
+            let p0 = layout.point(for: max(segment - 1, 0), value: arc[max(segment - 1, 0)].toPar)
+            let p1 = layout.point(for: segment, value: arc[segment].toPar)
+            let p2 = layout.point(for: segment + 1, value: arc[segment + 1].toPar)
+            let p3 = layout.point(for: min(segment + 2, arc.count - 1), value: arc[min(segment + 2, arc.count - 1)].toPar)
+            let lowY = min(p1.y, p2.y)
+            let highY = max(p1.y, p2.y)
+            let steps = 10
+            for step in 0 ..< steps {
+                let t = Double(step) / Double(steps)
+                let raw = catmullRom(p0: p0, p1: p1, p2: p2, p3: p3, t: t)
+                // Amplify the curve's deviation from the straight
+                // segment: at 16+ holes the plain spline sits within a
+                // pixel or two of linear and still reads as a zigzag.
+                // The endpoint clamp below keeps the extra bow honest.
+                let amplifiedY = p1.y + (p2.y - p1.y) * CGFloat(t) + (raw.y - (p1.y + (p2.y - p1.y) * CGFloat(t))) * 1.9
+                points.append((segment, CGPoint(x: raw.x, y: min(max(amplifiedY, lowY), highY))))
+            }
+        }
+        points.append((arc.count - 2, layout.point(for: arc.count - 1, value: arc[arc.count - 1].toPar)))
+
+        // Rounding passes over the dense samples with a window a
+        // full segment wide either side: at 16+ holes a segment is
+        // only ~22pt, so a narrow kernel leaves the bow within a
+        // pixel or two of straight and it still reads as a zigzag.
+        // Samples sitting exactly on a hole (segment starts, and the
+        // last point) stay pinned, so the curve still passes through
+        // every marker — it just arrives and leaves swinging, like
+        // the website's line, instead of cornering at each dot.
+        let steps = 10
+        let ranges: [(low: CGFloat, high: CGFloat)] = (0 ..< (arc.count - 1)).map { segment in
+            let a = layout.y(for: arc[segment].toPar)
+            let b = layout.y(for: arc[segment + 1].toPar)
+            return (min(a, b), max(a, b))
+        }
+        let kernel = [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]
+        let kernelSum = Double(kernel.reduce(0, { $0 + $1 }))
+        let radius = kernel.count / 2
+        for _ in 0 ..< 2 {
+            var smoothed = points
+            for index in 1 ..< (points.count - 1) where index % steps != 0 {
+                var x = 0.0
+                var y = 0.0
+                for (offsetIndex, weight) in kernel.enumerated() {
+                    let sample = points[min(max(index + offsetIndex - radius, 0), points.count - 1)].point
+                    x += Double(weight) * Double(sample.x)
+                    y += Double(weight) * Double(sample.y)
+                }
+                let range = ranges[points[index].segment]
+                smoothed[index].point = CGPoint(
+                    x: CGFloat(x / kernelSum),
+                    y: min(max(CGFloat(y / kernelSum), range.low), range.high)
+                )
+            }
+            points = smoothed
+        }
+        return points
+    }
+
+    private func catmullRom(p0: CGPoint, p1: CGPoint, p2: CGPoint, p3: CGPoint, t: Double) -> CGPoint {
+        func component(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> Double {
+            0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t)
+        }
+        return CGPoint(
+            x: component(Double(p0.x), Double(p1.x), Double(p2.x), Double(p3.x)),
+            y: component(Double(p0.y), Double(p1.y), Double(p2.y), Double(p3.y))
+        )
+    }
+
+    /// Smoothed sub-path from point `from` through point `to`, with the
+    /// exact endpoints pinned so stretches start and end on their holes.
+    private func addSmoothed(
+        _ smoothed: [(segment: Int, point: CGPoint)],
+        from: Int,
+        to: Int,
+        layout: ArcLayout,
+        to path: inout Path
+    ) {
+        guard to > from, from >= 0, to < arc.count else { return }
+        path.move(to: layout.point(for: from, value: arc[from].toPar))
+        for sample in smoothed where sample.segment >= from && sample.segment < to {
+            path.addLine(to: sample.point)
+        }
+        path.addLine(to: layout.point(for: to, value: arc[to].toPar))
+    }
+
     private func addRange(_ layout: ArcLayout, _ range: ClosedRange<Int>, to path: inout Path) {
         let lower = max(range.lowerBound, 0)
         let upper = min(range.upperBound, arc.count - 1)
         guard upper > lower else { return }
-        for index in lower...upper {
-            let p = layout.point(for: index, value: arc[index].toPar)
-            if index == lower {
-                path.move(to: p)
-            } else {
-                path.addLine(to: p)
-            }
-        }
+        addSmoothed(smoothedPoints(layout), from: lower, to: upper, layout: layout, to: &path)
     }
 
     /// Even spacing in playing order, y scaled to the toPar range with
