@@ -32,14 +32,33 @@ final class DisplayPrefsStore {
     private var lastRefreshAt: Date?
 
     private(set) var showReactions: Bool
-    /// Whether the per-hole detail sheet is offered on the score
-    /// sheet. Cached separately; nil/unset on the server reads off.
-    private(set) var logHoleDetail: Bool
+    /// Per-hole detail tracking, tri-state exactly as the server sends
+    /// it: nil = never asked (offer it once), false = declined (never
+    /// ask again), true = opted in (the sheet is available). Cached
+    /// separately; a missing cache entry reads as nil.
+    private(set) var logHoleDetail: Bool?
+    /// Rounds where the one-time offer was dismissed without an
+    /// answer this session — the offer may return on a later round,
+    /// never twice in the same one. In memory only.
+    private(set) var offerDismissedMatchIds: Set<String> = []
 
     init(api: APIClient = .shared) {
         self.api = api
         showReactions = UserDefaults.standard.object(forKey: Self.cacheKey) as? Bool ?? true
-        logHoleDetail = UserDefaults.standard.object(forKey: Self.logHoleDetailCacheKey) as? Bool ?? false
+        logHoleDetail = UserDefaults.standard.object(forKey: Self.logHoleDetailCacheKey) as? Bool
+    }
+
+    /// Whether the one-time offer may be shown for a round: still
+    /// never-asked, and not already dismissed in this round.
+    func shouldOfferLogHoleDetail(matchId: String) -> Bool {
+        logHoleDetail == nil && !offerDismissedMatchIds.contains(matchId)
+    }
+
+    /// Dismissed without answering: nothing is sent to the server
+    /// (the pref stays nil), and the offer stays quiet for the rest
+    /// of this round.
+    func markLogHoleDetailOfferDismissed(matchId: String) {
+        offerDismissedMatchIds.insert(matchId)
     }
 
     /// Re-syncs with the server, throttled so the feed, detail, and
@@ -54,7 +73,7 @@ final class DisplayPrefsStore {
         guard let token = session.token else { return }
         guard let response = try? await api.displayPrefs(token: token) else { return }
         apply(response.prefs.showReactions)
-        applyLogHoleDetail(response.prefs.logHoleDetail ?? false)
+        applyLogHoleDetail(response.prefs.logHoleDetail)
     }
 
     /// Optimistic toggle — the rows vanish the moment the switch flips —
@@ -80,9 +99,13 @@ final class DisplayPrefsStore {
         }
     }
 
-    private func applyLogHoleDetail(_ value: Bool) {
+    private func applyLogHoleDetail(_ value: Bool?) {
         logHoleDetail = value
-        UserDefaults.standard.set(value, forKey: Self.logHoleDetailCacheKey)
+        if let value {
+            UserDefaults.standard.set(value, forKey: Self.logHoleDetailCacheKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.logHoleDetailCacheKey)
+        }
     }
 
     private func apply(_ value: Bool) {

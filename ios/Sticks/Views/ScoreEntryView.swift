@@ -31,6 +31,10 @@ struct ScoreEntryView: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var showHoleDetail = false
+    /// Set the moment the one-time offer is answered or dismissed in
+    /// this sheet, so the card never flashes back while the pref
+    /// round-trip is still in flight.
+    @State private var offerHandled = false
 
     private var displayPrefs = DisplayPrefsStore.shared
 
@@ -139,10 +143,93 @@ struct ScoreEntryView: View {
     /// someone else's score, and never on a shared team card — and
     /// only when the `logHoleDetail` preference is on.
     private var canLogHoleDetail: Bool {
-        guard displayPrefs.logHoleDetail, !isSharedCard,
+        guard displayPrefs.logHoleDetail == true, !isSharedCard,
               let myPlayerId = viewModel.detail?.myMatchPlayerId
         else { return false }
         return currentPlayer?.id == myPlayerId
+    }
+
+    /// The one-time offer: the player has never been asked
+    /// (`logHoleDetail == nil`) and opens score entry for their OWN
+    /// hole. Yes opts in and opens the sheet; No posts false and
+    /// never asks again; dismissing sends nothing and stays quiet
+    /// for the rest of this round.
+    private var shouldOfferHoleDetail: Bool {
+        guard !offerHandled, !isSharedCard,
+              let matchId = viewModel.detail?.id,
+              displayPrefs.shouldOfferLogHoleDetail(matchId: matchId),
+              let myPlayerId = viewModel.detail?.myMatchPlayerId
+        else { return false }
+        return currentPlayer?.id == myPlayerId
+    }
+
+    private var holeDetailOfferCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                Text("Track fairways, putts and penalties?")
+                    .font(SticksFont.sans(15, weight: .bold))
+                    .foregroundStyle(Color.sticksInk)
+                Spacer()
+                Button {
+                    offerHandled = true
+                    if let matchId = viewModel.detail?.id {
+                        displayPrefs.markLogHoleDetailOfferDismissed(matchId: matchId)
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.sticksMuted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Not now")
+            }
+
+            Text("Add the fairway, the green and your putts to each hole. Optional — it never changes your score, and your notes stay private.")
+                .font(SticksFont.sans(13))
+                .foregroundStyle(Color.sticksMuted)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Button {
+                    offerHandled = true
+                    Task { await displayPrefs.setLogHoleDetail(true, session: session) }
+                    showHoleDetail = true
+                } label: {
+                    Text("Yes, track it")
+                        .font(SticksFont.sans(14, weight: .bold))
+                        .foregroundStyle(Color.sticksCream)
+                        .padding(.horizontal, 16)
+                        .frame(height: 38)
+                        .background(Color.sticksGreen)
+                        .clipShape(.capsule)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    offerHandled = true
+                    Task { await displayPrefs.setLogHoleDetail(false, session: session) }
+                } label: {
+                    Text("No thanks")
+                        .font(SticksFont.sans(14, weight: .semibold))
+                        .foregroundStyle(Color.sticksInk)
+                        .padding(.horizontal, 16)
+                        .frame(height: 38)
+                        .background(Color.sticksCard)
+                        .clipShape(.capsule)
+                        .overlay(Capsule().stroke(Color.sticksHairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.sticksCard)
+        .clipShape(.rect(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.sticksHairline, lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
     }
 
     private var holeStrokeIndex: Int? {
@@ -165,6 +252,10 @@ struct ScoreEntryView: View {
                 playerCycleRow
             }
 
+            if shouldOfferHoleDetail {
+                holeDetailOfferCard
+            }
+
             scoreGrid
 
             if canLogHoleDetail {
@@ -180,7 +271,7 @@ struct ScoreEntryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .opacity(isSaving ? 0.65 : 1)
         .animation(.easeOut(duration: 0.15), value: isSaving)
-        .presentationDetents([.height(canLogHoleDetail ? 614 : 544)])
+        .presentationDetents([.height(canLogHoleDetail ? 614 : (shouldOfferHoleDetail ? 672 : 544))])
         .presentationBackground(Color.sticksBg)
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $showHoleDetail) {
@@ -191,6 +282,11 @@ struct ScoreEntryView: View {
                 strokeIndex: holeStrokeIndex,
                 session: session
             )
+        }
+        .task {
+            // Fresh tri-state on entry, so a never-asked player is
+            // offered the sheet even if a stale cached value said off.
+            await displayPrefs.refresh(session: session)
         }
         // The team card can resolve after the sheet opens (the format
         // lookup is async) — resync the pending score to that card.

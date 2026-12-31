@@ -68,7 +68,7 @@ struct DisplaySettingsCard: View {
                         Spacer()
 
                         Toggle("", isOn: Binding(
-                            get: { prefs.logHoleDetail },
+                            get: { prefs.logHoleDetail ?? false },
                             set: { newValue in
                                 Task { await prefs.setLogHoleDetail(newValue, session: session) }
                             }
