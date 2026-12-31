@@ -42,35 +42,15 @@ enum RecapFormat {
         value > 0 ? .sticksError : (value < 0 ? .sticksGreen : .sticksMuted)
     }
 
-    /// The server pads a max-sum window with level holes at the
-    /// edges (longest window wins ties), so a "worst run" can open
-    /// with two pars. Trim those — the run should be the stretch that
-    /// earned the label: holes 2 through 5 · 3 over becomes 4 through 5.
-    static func trimmedStretch(_ arc: [RecapArcPoint], _ stretch: RecapStretch) -> RecapStretch {
-        guard arc.indices.contains(stretch.from), stretch.to > stretch.from else { return stretch }
-        var from = stretch.from
-        var to = min(stretch.to, arc.count - 1)
-        while to > from, arc[from].delta == 0 { from += 1 }
-        while to > from, arc[to].delta == 0 { to -= 1 }
-        return RecapStretch(from: from, to: to, vsPar: stretch.vsPar, holes: to - from + 1)
-    }
-
-    /// A stretch of holes in playing order, named for speech: any
-    /// stretch crossing the turn is "17 through 2", never "17–2" —
-    /// so every stretch says "through" and none misleads.
-    static func stretchText(_ arc: [RecapArcPoint], _ stretch: RecapStretch) -> String? {
-        let stretch = trimmedStretch(arc, stretch)
-        guard arc.indices.contains(stretch.from) else { return nil }
-        let to = min(stretch.to, arc.count - 1)
-        guard to >= stretch.from, to < arc.count else { return nil }
-        let firstHole = arc[stretch.from].hole
-        let lastHole = arc[to].hole
-        let direction = stretch.vsPar < 0
-            ? "\(-stretch.vsPar) UNDER"
-            : (stretch.vsPar > 0 ? "\(stretch.vsPar) OVER" : "LEVEL")
-        return firstHole == lastHole
-            ? "HOLE \(firstHole) · \(direction)"
-            : "HOLES \(firstHole) THROUGH \(lastHole) · \(direction)"
+    /// "3–6" for a stretch, as the website writes it. A stretch that
+    /// crosses the turn reads "17 through 2", never "17–2". The holes
+    /// are the server's, untrimmed, so the count and vs-par agree.
+    static func stretchHoles(_ arc: [RecapArcPoint], _ stretch: RecapStretch) -> String? {
+        guard arc.indices.contains(stretch.from), arc.indices.contains(stretch.to) else { return nil }
+        let first = arc[stretch.from].hole
+        let last = arc[stretch.to].hole
+        if first == last { return "\(first)" }
+        return first < last ? "\(first)–\(last)" : "\(first) through \(last)"
     }
 
     static func countLabel(_ count: Int, _ singular: String, _ plural: String) -> String {
@@ -418,65 +398,92 @@ struct RecapTabView: View {
 
     // MARK: The round
 
+    /// The website's card: score line, the chart, then the best
+    /// stretch and rough patch as two aligned rows.
     @ViewBuilder
     private var theRoundSection: some View {
         if let totals = payload.totals {
-            section("THE ROUND") {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    totalColumn("HOLES", "\(totals.holesScored ?? 0)")
-                    totalColumn("STRAIGHT UP", "\(totals.gross ?? 0)", vsPar: totals.grossToPar ?? 0)
-                    totalColumn("HANDICAP", "\(totals.net ?? 0)", vsPar: totals.netToPar ?? 0)
-                }
+            VStack(alignment: .leading, spacing: 10) {
+                section("THE ROUND") {
+                    roundScoreLine(totals)
 
-                if let best = payload.best, let worst = payload.worst {
-                    RecapArcChart(arc: payload.arc, best: best, worst: worst, selection: $arcSelection)
-                }
+                    RecapArcChart(arc: payload.arc, best: payload.best, worst: payload.worst, selection: $arcSelection)
 
-                if let best = payload.best,
-                   let bestText = RecapFormat.stretchText(payload.arc, best) {
-                    HStack(spacing: 6) {
-                        Circle().fill(Color.sticksGreen).frame(width: 7, height: 7)
-                        Text("Best run — \(bestText.lowercased(with: .current))")
-                            .font(SticksFont.sans(12))
-                            .foregroundStyle(Color.sticksMuted)
+                    if payload.best != nil || payload.worst != nil {
+                        Rectangle()
+                            .fill(Color.sticksHairline)
+                            .frame(height: 1)
+                        VStack(spacing: 12) {
+                            if let best = payload.best {
+                                stretchRow("BEST STRETCH", best)
+                            }
+                            if let worst = payload.worst {
+                                stretchRow("ROUGH PATCH", worst)
+                            }
+                        }
                     }
                 }
-                if let worst = payload.worst,
-                   let worstText = RecapFormat.stretchText(payload.arc, worst) {
-                    HStack(spacing: 6) {
-                        // Dashed in the chart; dashed here too — red
-                        // alone isn't the cue (colourblindness).
-                        Image(systemName: "minus.dashed")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(Color.sticksError)
-                        Text("Worst run — \(worstText.lowercased(with: .current))")
-                            .font(SticksFont.sans(12))
-                            .foregroundStyle(Color.sticksMuted)
-                    }
+
+                if isNetRound, let net = totals.net, net != totals.gross {
+                    Text("These are straight-up scores — handicap strokes aren't counted. With them, \(isOwnSeat ? "your" : "the") total was **\(net)**.")
+                        .font(SticksFont.sans(12.5))
+                        .foregroundStyle(Color.sticksMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 4)
                 }
             }
         }
     }
 
-    private func totalColumn(_ label: String, _ value: String, vsPar: Int? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label)
-                .font(SticksFont.mono(10))
-                .kerning(0.7)
-                .foregroundStyle(Color.sticksMuted)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(value)
-                    .font(SticksFont.display(24, weight: .bold))
-                    .foregroundStyle(Color.sticksInk)
-                if let vsPar {
-                    Text(RecapFormat.vsPar(vsPar))
-                        .font(SticksFont.mono(12, weight: .semibold))
-                        .foregroundStyle(RecapFormat.vsParColor(vsPar))
-                }
+    private func roundScoreLine(_ totals: RecapTotals) -> some View {
+        let toPar = totals.grossToPar ?? 0
+        let nines: String? = {
+            guard let front = totals.front?.gross, let back = totals.back?.gross,
+                  front > 0, back > 0 else { return nil }
+            return "front \(front) · back \(back)"
+        }()
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(totals.gross ?? 0)")
+                .font(SticksFont.display(38, weight: .semibold))
+                .foregroundStyle(Color.sticksInk)
+            Text(RecapFormat.vsPar(toPar))
+                .font(SticksFont.mono(17))
+                .foregroundStyle(RecapFormat.vsParColor(toPar))
+            if let nines {
+                Text(nines)
+                    .font(SticksFont.sans(13.5))
+                    .foregroundStyle(Color.sticksMuted)
             }
+            Spacer(minLength: 0)
+            Text("\(totals.holesScored ?? payload.arc.count) HOLES")
+                .font(SticksFont.mono(11))
+                .kerning(0.6)
+                .foregroundStyle(Color.sticksMuted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func stretchRow(_ label: String, _ stretch: RecapStretch) -> some View {
+        if let holes = RecapFormat.stretchHoles(payload.arc, stretch) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(label)
+                    .font(SticksFont.mono(11))
+                    .kerning(0.8)
+                    .foregroundStyle(Color.sticksMuted)
+                    .frame(width: 112, alignment: .leading)
+                (Text(holes).foregroundStyle(Color.sticksInk)
+                    + Text(" · \(RecapFormat.countLabel(stretch.holes, "hole", "holes"))").foregroundStyle(Color.sticksMuted))
+                    .font(SticksFont.sans(15))
+                Spacer(minLength: 0)
+                Text(RecapFormat.vsPar(stretch.vsPar))
+                    .font(SticksFont.mono(15))
+                    .foregroundStyle(RecapFormat.vsParColor(stretch.vsPar))
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 
     // MARK: Scoring
@@ -794,293 +801,212 @@ struct RecapTabView: View {
 // MARK: - Arc chart
 
 /// Cumulative strokes against par, one point per scored hole, in
-/// playing order. ABOVE PAR IS UP — the line follows the number it
-/// draws: a round that got worse climbs.
+/// playing order. Above par is up.
 ///
-/// Drawn like the web's recap graph: a smoothed curve (Catmull-Rom,
-/// sampled and clamped so it can never overshoot a segment's
-/// endpoints and invent a par-break between two holes), a shaded
-/// area down to the dashed par line, hollow markers, and the best
-/// stretch picked out solid green and the worst dashed red over a
-/// dark base line — red alone isn't the cue the commonest
-/// colourblindness can separate. The hole readout lives UNDER the
-/// chart, fixed, where it's always legible; idle it doubles as legend.
+/// Drawn like the website's: a monotone cubic through every marker
+/// (flat through level holes, and it cannot overshoot and invent a
+/// par break), a shaded area down to the dashed par line, the best
+/// stretch solid green and the rough patch dashed red. The selected
+/// hole reads out under the chart.
 struct RecapArcChart: View {
     let arc: [RecapArcPoint]
-    let best: RecapStretch
-    let worst: RecapStretch
+    let best: RecapStretch?
+    let worst: RecapStretch?
     @Binding var selection: Int?
-    /// The headline card draws a compact version: no labels, no readout.
-    var compact = false
-
-    // Trimmed on both ends, so the highlight matches the caption —
-    // a worst run's leading pars shouldn't glow red.
-    private var bestRange: ClosedRange<Int> {
-        let trimmed = RecapFormat.trimmedStretch(arc, best)
-        return trimmed.from...min(trimmed.to, max(arc.count - 1, 0))
-    }
-    private var worstRange: ClosedRange<Int> {
-        let trimmed = RecapFormat.trimmedStretch(arc, worst)
-        return trimmed.from...min(trimmed.to, max(arc.count - 1, 0))
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geo in
-                let layout = ArcLayout(
-                    arc: arc,
-                    size: CGSize(width: geo.size.width, height: geo.size.height)
-                )
-                ZStack {
-                    // Dashed reference line at par, labelled.
-                    Path { path in
-                        path.move(to: CGPoint(x: 0, y: layout.y(for: 0)))
-                        path.addLine(to: CGPoint(x: geo.size.width, y: layout.y(for: 0)))
-                    }
-                    .stroke(Color.sticksHairline, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    Text("PAR")
-                        .font(SticksFont.mono(8.5))
-                        .kerning(0.6)
-                        .foregroundStyle(Color.sticksFaint)
-                        .position(x: geo.size.width - 12, y: layout.y(for: 0) - 8)
-
-                    if arc.count > 1 {
-                        let smoothed = smoothedPoints(layout)
-
-                        // Shaded area between the curve and par.
-                        Path { path in
-                            addSmoothed(smoothed, from: 0, to: arc.count - 1, layout: layout, to: &path)
-                            let firstX = layout.x(for: 0)
-                            let lastX = layout.x(for: arc.count - 1)
-                            let parY = layout.y(for: 0)
-                            path.addLine(to: CGPoint(x: lastX, y: parY))
-                            path.addLine(to: CGPoint(x: firstX, y: parY))
-                            path.closeSubpath()
-                        }
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.sticksMuted.opacity(0.30), Color.sticksMuted.opacity(0.04)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-
-                        // The base line, then the stretches picked out over it.
-                        Path { path in
-                            addSmoothed(smoothed, from: 0, to: arc.count - 1, layout: layout, to: &path)
-                        }
-                        .stroke(Color.sticksInk.opacity(0.85), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-
-                        Path { path in
-                            addRange(layout, bestRange, to: &path)
-                        }
-                        .stroke(Color.sticksGreen, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-
-                        Path { path in
-                            addRange(layout, worstRange, to: &path)
-                        }
-                        .stroke(
-                            Color.sticksError,
-                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [5, 4])
-                        )
-
-                        // One hollow marker per hole — the data.
-                        ForEach(arc.indices, id: \.self) { index in
-                            let point = layout.point(for: index, value: arc[index].toPar)
-                            let isSelected = selected == index
-                            Circle()
-                                .fill(isSelected ? Color.sticksInk : Color.sticksCard)
-                                .overlay(Circle().stroke(Color.sticksInk, lineWidth: 2))
-                                .frame(width: isSelected ? 10 : 8, height: isSelected ? 10 : 8)
-                                .position(point)
-                        }
-                    }
-                }
-                .contentShape(.rect)
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            selection = layout.index(forX: value.location.x)
-                        }
-                        .onEnded { _ in }
-                )
-            }
-            .frame(height: compact ? 80 : 180)
-
-            if !compact {
-                if arc.isEmpty {
-                    Text("NO HOLES SCORED YET")
-                        .font(SticksFont.mono(11))
-                        .kerning(0.5)
-                        .foregroundStyle(Color.sticksFaint)
-                } else {
-                    // The readout lives under the chart — a floating
-                    // tooltip escapes the card at the top edge and sits
-                    // under the thumb that summoned it. Idle it's the
-                    // legend, so it costs no extra height.
-                    HStack {
-                        if let selected, arc.indices.contains(selected) {
-                            let point = arc[selected]
-                            Text("HOLE \(point.hole) · \(point.strokes) STROKES · \(RecapFormat.vsPar(point.delta)) ON THE HOLE")
-                                .font(SticksFont.mono(11, weight: .semibold))
-                                .kerning(0.4)
-                                .foregroundStyle(Color.sticksInk)
-                        } else {
-                            Text("\(arc.count) HOLES · TAP THE LINE FOR A HOLE")
-                                .font(SticksFont.mono(11))
-                                .kerning(0.4)
-                                .foregroundStyle(Color.sticksMuted)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .frame(height: 16)
-
-                    // X labels centred under their points, from `hole`
-                    // in playing order — off the tenth this reads
-                    // 10 … 18, 1 … 9. Not sorted.
-                    GeometryReader { geo in
-                        let labelLayout = ArcLayout(
-                            arc: arc,
-                            size: CGSize(width: geo.size.width, height: 16)
-                        )
-                        ZStack {
-                            ForEach(labelIndexes.sorted(), id: \.self) { index in
-                                Text("\(arc[index].hole)")
-                                    .font(SticksFont.mono(9))
-                                    .foregroundStyle(
-                                        selected == index ? Color.sticksInk : Color.sticksFaint
-                                    )
-                                    .position(x: labelLayout.x(for: index), y: 8)
-                            }
-                        }
-                    }
-                    .frame(height: 16)
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            if arc.isEmpty {
+                Text("NO HOLES SCORED YET")
+                    .font(SticksFont.mono(11))
+                    .kerning(0.5)
+                    .foregroundStyle(Color.sticksFaint)
+            } else {
+                plot
+                axis
+                readout
+                    .padding(.top, 4)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(arcSummary)
+        .accessibilityValue(selected.map { readoutText($0) } ?? "")
+        .accessibilityAdjustableAction { direction in
+            let current = selected ?? -1
+            let next = direction == .increment ? current + 1 : current - 1
+            if arc.indices.contains(next) { selection = next }
+        }
+    }
+
+    private var plot: some View {
+        GeometryReader { geo in
+            let layout = ArcLayout(arc: arc, size: geo.size)
+            let points = arc.indices.map { layout.point(for: $0, value: arc[$0].toPar) }
+            let slopes = monotoneSlopes(points)
+            let parY = layout.y(for: 0)
+            ZStack {
+                if points.count > 1 {
+                    Path { path in
+                        addCurve(points, slopes, 0...(points.count - 1), to: &path)
+                        path.addLine(to: CGPoint(x: points[points.count - 1].x, y: parY))
+                        path.addLine(to: CGPoint(x: points[0].x, y: parY))
+                        path.closeSubpath()
+                    }
+                    .fill(LinearGradient(
+                        colors: [Color.sticksInk.opacity(0.24), Color.sticksInk.opacity(0.03)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+                }
+
+                Path { path in
+                    path.move(to: CGPoint(x: layout.x(for: 0), y: parY))
+                    path.addLine(to: CGPoint(x: geo.size.width, y: parY))
+                }
+                .stroke(Color.sticksInk.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                Text("PAR")
+                    .font(SticksFont.mono(9))
+                    .kerning(0.6)
+                    .foregroundStyle(Color.sticksMuted)
+                    .position(x: geo.size.width - 14, y: parY - 10)
+
+                if points.count > 1 {
+                    Path { addCurve(points, slopes, 0...(points.count - 1), to: &$0) }
+                        .stroke(Color.sticksInk.opacity(0.85), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    if let best {
+                        Path { addCurve(points, slopes, best.from...max(best.from, best.to), to: &$0) }
+                            .stroke(Color.sticksGreen, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    }
+                    if let worst {
+                        // Dashed as well as red, for colour blindness.
+                        Path { addCurve(points, slopes, worst.from...max(worst.from, worst.to), to: &$0) }
+                            .stroke(Color.sticksError, style: StrokeStyle(lineWidth: 3, lineJoin: .round, dash: [7, 3]))
+                    }
+                }
+
+                ForEach(points.indices, id: \.self) { index in
+                    let isSelected = selected == index
+                    Circle()
+                        .fill(Color.sticksCard)
+                        .overlay(Circle().stroke(
+                            Color.sticksInk.opacity(isSelected ? 1 : 0.7),
+                            lineWidth: isSelected ? 2.5 : 2
+                        ))
+                        .frame(width: isSelected ? 11 : 6.5, height: isSelected ? 11 : 6.5)
+                        .position(points[index])
+                }
+            }
+            .contentShape(.rect)
+            // A tap or a sideways drag picks a hole; vertical drags
+            // are left to the page so it still scrolls.
+            .onTapGesture { location in
+                selection = layout.index(forX: location.x)
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 10)
+                    .onChanged { value in
+                        guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                        selection = layout.index(forX: value.location.x)
+                    }
+            )
+        }
+        .frame(height: 150)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    /// Hole numbers in playing order: every fourth and the last.
+    private var axis: some View {
+        GeometryReader { geo in
+            let layout = ArcLayout(arc: arc, size: geo.size)
+            let last = arc.count - 1
+            let indexes = arc.indices.filter { $0 == last || ($0 % 4 == 0 && last - $0 > 1) }
+            ZStack {
+                ForEach(indexes, id: \.self) { index in
+                    Text("\(arc[index].hole)")
+                        .font(SticksFont.mono(10))
+                        .foregroundStyle(Color.sticksMuted)
+                        .position(x: layout.x(for: index), y: 7)
+                }
+            }
+        }
+        .frame(height: 14)
+    }
+
+    @ViewBuilder
+    private var readout: some View {
+        Group {
+            if let selected {
+                let point = arc[selected]
+                HStack(spacing: 12) {
+                    Text("HOLE \(point.hole) · PAR \(point.par)")
+                        .foregroundStyle(Color.sticksMuted)
+                    Text("SCORED \(point.strokes)")
+                        .foregroundStyle(Color.sticksInk)
+                    Text(RecapFormat.vsPar(point.delta))
+                        .foregroundStyle(RecapFormat.vsParColor(point.delta))
+                    Text("TOTAL \(RecapFormat.vsPar(point.toPar))")
+                        .foregroundStyle(Color.sticksMuted)
+                }
+            } else {
+                Text("TAP THE LINE FOR A HOLE")
+                    .foregroundStyle(Color.sticksMuted)
+            }
+        }
+        .font(SticksFont.mono(11.5))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(height: 16)
+    }
+
+    private func readoutText(_ index: Int) -> String {
+        let point = arc[index]
+        return "Hole \(point.hole), par \(point.par), scored \(point.strokes), total \(RecapFormat.vsPar(point.toPar))"
     }
 
     private var selected: Int? {
         selection.flatMap { arc.indices.contains($0) ? $0 : nil }
     }
 
-    /// Label at most every third hole plus the last, so 18 fit without
-    /// crowding.
-    private var labelIndexes: Set<Int> {
-        guard arc.count > 3 else { return Set(arc.indices) }
-        var indexes = Set(stride(from: 0, to: arc.count, by: 3))
-        indexes.insert(arc.count - 1)
-        return indexes
-    }
-
     private var arcSummary: String {
         guard let first = arc.first, let last = arc.last else {
             return "No holes scored yet."
         }
-        return "Round arc across \(arc.count) holes, from \(RecapFormat.vsPar(first.toPar)) at hole \(first.hole) to \(RecapFormat.vsPar(last.toPar)) at hole \(last.hole)."
+        return "Round chart across \(arc.count) holes, from \(RecapFormat.vsPar(first.toPar)) at hole \(first.hole) to \(RecapFormat.vsPar(last.toPar)) at hole \(last.hole)."
     }
 
-    /// The curve through every point, sampled per segment and tagged
-    /// with its segment so a stretch can take just its own piece.
-    /// Each sample's y is clamped between its segment's endpoints —
-    /// the curve may round a corner but never travel past either end,
-    /// so it can't invent a score that no hole produced.
-    private func smoothedPoints(_ layout: ArcLayout) -> [(segment: Int, point: CGPoint)] {
-        guard arc.count > 1 else { return [] }
-        var points: [(segment: Int, point: CGPoint)] = []
-        for segment in 0 ..< (arc.count - 1) {
-            let p0 = layout.point(for: max(segment - 1, 0), value: arc[max(segment - 1, 0)].toPar)
-            let p1 = layout.point(for: segment, value: arc[segment].toPar)
-            let p2 = layout.point(for: segment + 1, value: arc[segment + 1].toPar)
-            let p3 = layout.point(for: min(segment + 2, arc.count - 1), value: arc[min(segment + 2, arc.count - 1)].toPar)
-            let lowY = min(p1.y, p2.y)
-            let highY = max(p1.y, p2.y)
-            let steps = 10
-            for step in 0 ..< steps {
-                let t = Double(step) / Double(steps)
-                let raw = catmullRom(p0: p0, p1: p1, p2: p2, p3: p3, t: t)
-                // Amplify the curve's deviation from the straight
-                // segment: at 16+ holes the plain spline sits within a
-                // pixel or two of linear and still reads as a zigzag.
-                // The endpoint clamp below keeps the extra bow honest.
-                let amplifiedY = p1.y + (p2.y - p1.y) * CGFloat(t) + (raw.y - (p1.y + (p2.y - p1.y) * CGFloat(t))) * 1.9
-                points.append((segment, CGPoint(x: raw.x, y: min(max(amplifiedY, lowY), highY))))
+    /// Tangents for a monotone cubic in x (the web's curve).
+    private func monotoneSlopes(_ p: [CGPoint]) -> [CGFloat] {
+        guard p.count > 1 else { return p.map { _ in 0 } }
+        let secants = (0 ..< p.count - 1).map { (p[$0 + 1].y - p[$0].y) / max(p[$0 + 1].x - p[$0].x, 0.001) }
+        guard p.count > 2 else { return [secants[0], secants[0]] }
+        var slopes = [CGFloat](repeating: 0, count: p.count)
+        for i in 1 ..< p.count - 1 {
+            let a = secants[i - 1]
+            let b = secants[i]
+            if a * b > 0 {
+                slopes[i] = (a > 0 ? 2 : -2) * min(abs(a), abs(b), abs(a + b) / 4)
             }
         }
-        points.append((arc.count - 2, layout.point(for: arc.count - 1, value: arc[arc.count - 1].toPar)))
-
-        // Rounding passes over the dense samples with a window a
-        // full segment wide either side: at 16+ holes a segment is
-        // only ~22pt, so a narrow kernel leaves the bow within a
-        // pixel or two of straight and it still reads as a zigzag.
-        // Samples sitting exactly on a hole (segment starts, and the
-        // last point) stay pinned, so the curve still passes through
-        // every marker — it just arrives and leaves swinging, like
-        // the website's line, instead of cornering at each dot.
-        let steps = 10
-        let ranges: [(low: CGFloat, high: CGFloat)] = (0 ..< (arc.count - 1)).map { segment in
-            let a = layout.y(for: arc[segment].toPar)
-            let b = layout.y(for: arc[segment + 1].toPar)
-            return (min(a, b), max(a, b))
-        }
-        let kernel = [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]
-        let kernelSum = Double(kernel.reduce(0, { $0 + $1 }))
-        let radius = kernel.count / 2
-        for _ in 0 ..< 2 {
-            var smoothed = points
-            for index in 1 ..< (points.count - 1) where index % steps != 0 {
-                var x = 0.0
-                var y = 0.0
-                for (offsetIndex, weight) in kernel.enumerated() {
-                    let sample = points[min(max(index + offsetIndex - radius, 0), points.count - 1)].point
-                    x += Double(weight) * Double(sample.x)
-                    y += Double(weight) * Double(sample.y)
-                }
-                let range = ranges[points[index].segment]
-                smoothed[index].point = CGPoint(
-                    x: CGFloat(x / kernelSum),
-                    y: min(max(CGFloat(y / kernelSum), range.low), range.high)
-                )
-            }
-            points = smoothed
-        }
-        return points
+        slopes[0] = (3 * secants[0] - slopes[1]) / 2
+        slopes[p.count - 1] = (3 * secants[p.count - 2] - slopes[p.count - 2]) / 2
+        return slopes
     }
 
-    private func catmullRom(p0: CGPoint, p1: CGPoint, p2: CGPoint, p3: CGPoint, t: Double) -> CGPoint {
-        func component(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> Double {
-            0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t)
-        }
-        return CGPoint(
-            x: component(Double(p0.x), Double(p1.x), Double(p2.x), Double(p3.x)),
-            y: component(Double(p0.y), Double(p1.y), Double(p2.y), Double(p3.y))
-        )
-    }
-
-    /// Smoothed sub-path from point `from` through point `to`, with the
-    /// exact endpoints pinned so stretches start and end on their holes.
-    private func addSmoothed(
-        _ smoothed: [(segment: Int, point: CGPoint)],
-        from: Int,
-        to: Int,
-        layout: ArcLayout,
-        to path: inout Path
-    ) {
-        guard to > from, from >= 0, to < arc.count else { return }
-        path.move(to: layout.point(for: from, value: arc[from].toPar))
-        for sample in smoothed where sample.segment >= from && sample.segment < to {
-            path.addLine(to: sample.point)
-        }
-        path.addLine(to: layout.point(for: to, value: arc[to].toPar))
-    }
-
-    private func addRange(_ layout: ArcLayout, _ range: ClosedRange<Int>, to path: inout Path) {
+    /// The curve from one marker to another, so a highlight lies
+    /// exactly on the base line.
+    private func addCurve(_ p: [CGPoint], _ m: [CGFloat], _ range: ClosedRange<Int>, to path: inout Path) {
         let lower = max(range.lowerBound, 0)
-        let upper = min(range.upperBound, arc.count - 1)
+        let upper = min(range.upperBound, p.count - 1)
         guard upper > lower else { return }
-        addSmoothed(smoothedPoints(layout), from: lower, to: upper, layout: layout, to: &path)
+        path.move(to: p[lower])
+        for i in lower ..< upper {
+            let third = (p[i + 1].x - p[i].x) / 3
+            path.addCurve(
+                to: p[i + 1],
+                control1: CGPoint(x: p[i].x + third, y: p[i].y + m[i] * third),
+                control2: CGPoint(x: p[i + 1].x - third, y: p[i + 1].y - m[i + 1] * third)
+            )
+        }
     }
 
     /// Even spacing in playing order, y scaled to the toPar range with
@@ -1095,25 +1021,22 @@ struct RecapArcChart: View {
 
         func x(for index: Int) -> CGFloat {
             guard arc.count > 1 else { return size.width / 2 }
-            return (CGFloat(index) / CGFloat(arc.count - 1)) * (size.width - 12) + 6
+            return (CGFloat(index) / CGFloat(arc.count - 1)) * (size.width - 16) + 8
         }
 
         func y(for value: Int) -> CGFloat {
-            guard let minValue = arc.map(\.toPar).min(),
-                  let maxValue = arc.map(\.toPar).max() else { return size.height / 2 }
-            let low = Double(min(minValue, 0))
-            let high = Double(max(maxValue, 0))
-            let span = max(high - low, 1)
-            let inset: CGFloat = 14
-            let usable = size.height - inset * 2
-            // Above par is UP: bigger toPar sits higher on screen.
-            return inset + CGFloat((high - Double(value)) / span) * usable
+            let low = Double(min(arc.map(\.toPar).min() ?? 0, 0))
+            let high = Double(max(arc.map(\.toPar).max() ?? 0, 0))
+            // A minimum span keeps a quiet round looking quiet.
+            let span = max(high - low, 4)
+            let inset: CGFloat = 10
+            return inset + CGFloat((high - Double(value)) / span) * (size.height - inset * 2)
         }
 
         func index(forX x: CGFloat) -> Int? {
             guard !arc.isEmpty else { return nil }
             guard arc.count > 1 else { return 0 }
-            let fraction = (x - 6) / (size.width - 12)
+            let fraction = (x - 8) / (size.width - 16)
             return min(max(Int((fraction * CGFloat(arc.count - 1)).rounded()), 0), arc.count - 1)
         }
     }
