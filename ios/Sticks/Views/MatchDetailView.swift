@@ -64,6 +64,10 @@ struct MatchDetailView: View {
     /// Slice 101: the once-per-person post-round recap card, and the
     /// one-time recap-tab default on a finished round.
     @State private var showsRecapCard = false
+    /// Hole-detail hole chooser, from the round menu — opens the
+    /// per-hole sheet for any hole, played or not, live or finished.
+    @State private var showsHoleDetailPicker = false
+    private var displayPrefs = DisplayPrefsStore.shared
     @State private var didInitialRecapCheck = false
     @State private var showsDeleteConfirm = false
     @State private var showsFinalConfirm = false
@@ -230,6 +234,11 @@ struct MatchDetailView: View {
                 RoundScoringSheet(detail: detail, viewModel: viewModel, session: session)
             }
         }
+        .sheet(isPresented: $showsHoleDetailPicker) {
+            if let detail = viewModel.detail {
+                HoleDetailPickerView(detail: detail, session: session)
+            }
+        }
         .sheet(isPresented: $showsRecapCard) {
             if let detail = viewModel.detail, let recap = viewModel.recapPayload {
                 RecapHeadlineCard(
@@ -382,6 +391,10 @@ struct MatchDetailView: View {
 
     private var hasMenuActions: Bool {
         canEditDetails || canEditScoring || canMarkFinal || canReopen || canDelete
+            // A seated player always gets the menu: it carries the
+            // hole-detail toggle, which must be reachable mid-round
+            // without leaving for Settings.
+            || viewModel.detail?.isSeated == true
     }
 
     /// The big gold FINISH ROUND moment — live round, every hole scored.
@@ -413,6 +426,29 @@ struct MatchDetailView: View {
                     showsRoundScoring = true
                 } label: {
                     Label("Round settings", systemImage: "slider.horizontal.3")
+                }
+            }
+            // Per-hole detail tracking: the same preference as the
+            // Settings switch, reachable from the round itself.
+            // Declining on the first tee is stop-asking, not a dead
+            // end — this toggle is the way back in. When it's on,
+            // the hole chooser opens the sheet for any hole (played
+            // holes too, and finished rounds).
+            if viewModel.detail?.isSeated == true {
+                Toggle(isOn: Binding(
+                    get: { displayPrefs.logHoleDetail ?? false },
+                    set: { newValue in
+                        Task { await displayPrefs.setLogHoleDetail(newValue, session: session) }
+                    }
+                )) {
+                    Text("Track fairways, putts & penalties")
+                }
+                if displayPrefs.logHoleDetail == true {
+                    Button {
+                        showsHoleDetailPicker = true
+                    } label: {
+                        Label("Hole detail…", systemImage: "note.text")
+                    }
                 }
             }
             // Second entrance for the side-games editor — the card
