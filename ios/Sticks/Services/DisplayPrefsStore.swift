@@ -25,16 +25,21 @@ final class DisplayPrefsStore {
     static let shared = DisplayPrefsStore()
 
     private static let cacheKey = "sticks.displayPrefs.v1"
+    private static let logHoleDetailCacheKey = "sticks.logHoleDetail.v1"
     private static let refreshInterval: TimeInterval = 60
 
     private let api: APIClient
     private var lastRefreshAt: Date?
 
     private(set) var showReactions: Bool
+    /// Whether the per-hole detail sheet is offered on the score
+    /// sheet. Cached separately; nil/unset on the server reads off.
+    private(set) var logHoleDetail: Bool
 
     init(api: APIClient = .shared) {
         self.api = api
         showReactions = UserDefaults.standard.object(forKey: Self.cacheKey) as? Bool ?? true
+        logHoleDetail = UserDefaults.standard.object(forKey: Self.logHoleDetailCacheKey) as? Bool ?? false
     }
 
     /// Re-syncs with the server, throttled so the feed, detail, and
@@ -49,6 +54,7 @@ final class DisplayPrefsStore {
         guard let token = session.token else { return }
         guard let response = try? await api.displayPrefs(token: token) else { return }
         apply(response.prefs.showReactions)
+        applyLogHoleDetail(response.prefs.logHoleDetail ?? false)
     }
 
     /// Optimistic toggle — the rows vanish the moment the switch flips —
@@ -61,6 +67,22 @@ final class DisplayPrefsStore {
         if let response = try? await api.setDisplayPrefs(showReactions: value, token: token) {
             apply(response.prefs.showReactions)
         }
+    }
+
+    /// Optimistic toggle, same pattern as `setShowReactions`: the
+    /// sheet appears/vanishes the moment the switch flips, then the
+    /// server post reconciles.
+    func setLogHoleDetail(_ value: Bool, session: SessionStore) async {
+        applyLogHoleDetail(value)
+        guard let token = session.token else { return }
+        if let response = try? await api.setDisplayPrefs(logHoleDetail: value, token: token) {
+            applyLogHoleDetail(response.prefs.logHoleDetail ?? value)
+        }
+    }
+
+    private func applyLogHoleDetail(_ value: Bool) {
+        logHoleDetail = value
+        UserDefaults.standard.set(value, forKey: Self.logHoleDetailCacheKey)
     }
 
     private func apply(_ value: Bool) {

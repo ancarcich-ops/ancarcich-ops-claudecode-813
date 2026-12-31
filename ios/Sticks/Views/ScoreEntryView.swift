@@ -30,6 +30,9 @@ struct ScoreEntryView: View {
     @State private var pendingScore: Int?
     @State private var isSaving = false
     @State private var errorMessage: String?
+    @State private var showHoleDetail = false
+
+    private var displayPrefs = DisplayPrefsStore.shared
 
     init(
         cell: ScoreCellSelection,
@@ -51,6 +54,38 @@ struct ScoreEntryView: View {
     /// Live view of the current player so optimistic updates show through.
     private var currentPlayer: MatchDetailPlayer? {
         viewModel.detail?.players.first { $0.id == currentPlayerId }
+    }
+
+    private var holeDetailButton: some View {
+        Button {
+            showHoleDetail = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "note.text")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.sticksGreen)
+                Text("Hole detail")
+                    .font(SticksFont.sans(15, weight: .semibold))
+                    .foregroundStyle(Color.sticksInk)
+                Text("Fairway · green · putts")
+                    .font(SticksFont.sans(12))
+                    .foregroundStyle(Color.sticksMuted)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.sticksFaint)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 48)
+            .background(Color.sticksCard)
+            .clipShape(.rect(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.sticksHairline, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Hole detail: fairway, green, putts and more")
     }
 
     // MARK: - Shared-card side (slice 89 / 89b)
@@ -99,6 +134,25 @@ struct ScoreEntryView: View {
         )
     }
 
+    /// The detail sheet is the caller's OWN record (first person),
+    /// so it is offered only on their own seat — never while entering
+    /// someone else's score, and never on a shared team card — and
+    /// only when the `logHoleDetail` preference is on.
+    private var canLogHoleDetail: Bool {
+        guard displayPrefs.logHoleDetail, !isSharedCard,
+              let myPlayerId = viewModel.detail?.myMatchPlayerId
+        else { return false }
+        return currentPlayer?.id == myPlayerId
+    }
+
+    private var holeStrokeIndex: Int? {
+        guard let detail = viewModel.detail,
+              let index = (0 ..< detail.holes).first(where: { detail.holeNumber(at: $0) == hole }),
+              detail.strokeIndex.indices.contains(index)
+        else { return nil }
+        return detail.strokeIndex[index]
+    }
+
     var body: some View {
         VStack(spacing: 18) {
             header
@@ -113,6 +167,10 @@ struct ScoreEntryView: View {
 
             scoreGrid
 
+            if canLogHoleDetail {
+                holeDetailButton
+            }
+
             saveButton
 
             footer
@@ -122,9 +180,18 @@ struct ScoreEntryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .opacity(isSaving ? 0.65 : 1)
         .animation(.easeOut(duration: 0.15), value: isSaving)
-        .presentationDetents([.height(544)])
+        .presentationDetents([.height(canLogHoleDetail ? 614 : 544)])
         .presentationBackground(Color.sticksBg)
         .presentationDragIndicator(.visible)
+        .sheet(isPresented: $showHoleDetail) {
+            HoleDetailSheetView(
+                matchId: viewModel.detail?.id ?? "",
+                hole: hole,
+                par: par,
+                strokeIndex: holeStrokeIndex,
+                session: session
+            )
+        }
         // The team card can resolve after the sheet opens (the format
         // lookup is async) — resync the pending score to that card.
         .onChange(of: effectivePlayer?.id, initial: true) {

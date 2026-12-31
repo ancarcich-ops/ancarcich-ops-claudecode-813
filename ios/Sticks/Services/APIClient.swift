@@ -1275,6 +1275,32 @@ nonisolated struct APIClient {
         return try await perform(request)
     }
 
+    /// POST /me/display-prefs — turns per-hole detail tracking on/off.
+    /// Partial like `setDisplayPrefs(showReactions:)`: only the one key
+    /// the caller owns is sent.
+    func setDisplayPrefs(logHoleDetail: Bool, token: String) async throws -> DisplayPrefsResponse {
+        var request = makeRequest(path: "me/display-prefs", method: "POST", token: token)
+        request.httpBody = try encoder.encode(DisplayPrefsUpdate(logHoleDetail: logHoleDetail))
+        return try await perform(request)
+    }
+
+    /// GET /matches/:id/hole-detail — the caller's OWN recorded detail
+    /// for this round (first person; nobody else's is ever returned).
+    func holeDetail(matchId: String, token: String) async throws -> [HoleDetail] {
+        let request = makeRequest(path: "matches/\(matchId)/hole-detail", method: "GET", token: token)
+        let response: HoleDetailListResponse = try await perform(request)
+        return response.holes
+    }
+
+    /// POST /matches/:id/hole-detail — upserts the caller's detail for
+    /// the given holes. Keys left out of a hole leave the stored value
+    /// as it is; an explicit null clears it.
+    func saveHoleDetail(matchId: String, holes: [HoleDetailUpdate], token: String) async throws {
+        var request = makeRequest(path: "matches/\(matchId)/hole-detail", method: "POST", token: token)
+        request.httpBody = try encoder.encode(HoleDetailSaveRequest(holes: holes))
+        let _: OkResponse = try await perform(request)
+    }
+
     /// GET /matches/:id/alerts — the caller's per-round alert override.
     func roundAlertMode(matchId: String, token: String) async throws -> RoundAlertMode {
         let request = makeRequest(path: "matches/\(matchId)/alerts", method: "GET", token: token)

@@ -53,6 +53,36 @@ struct DisplaySettingsCard: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
+
+                Divider()
+                    .overlay(Color.sticksHairline)
+                    .padding(.leading, 16)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text("TRACK FAIRWAYS, PUTTS AND PENALTIES")
+                            .font(SticksFont.mono(12))
+                            .kerning(1.2)
+                            .foregroundStyle(Color.sticksInk)
+
+                        Spacer()
+
+                        Toggle("", isOn: Binding(
+                            get: { prefs.logHoleDetail },
+                            set: { newValue in
+                                Task { await prefs.setLogHoleDetail(newValue, session: session) }
+                            }
+                        ))
+                        .labelsHidden()
+                        .tint(Color.sticksGreen)
+                    }
+
+                    Text("Optional per-hole detail on the score sheet — fairway direction, where the approach finished, putts, chips, sand, penalties and a private note. Your score works exactly as before with this off.")
+                        .font(SticksFont.sans(12))
+                        .foregroundStyle(Color.sticksMuted)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.sticksCard)
