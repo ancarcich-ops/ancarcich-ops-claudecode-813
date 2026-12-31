@@ -29,6 +29,12 @@ final class StatsViewModel {
     private(set) var phase: Phase = .loading
     private(set) var stats: PlayerStats?
     private(set) var baselines: [StatsBaseline] = []
+    /// "Your game, hole by hole" — aggregated on-device from the
+    /// caller's hole-detail records (the mobile /stats payload has
+    /// no shot-tracking summary; the website computes its own
+    /// server-side). Nil until loaded, and stays nil when the
+    /// caller has recorded no detail anywhere.
+    private(set) var holeGame: HoleGameSummary?
 
     private let api: APIClient
 
@@ -100,6 +106,35 @@ final class StatsViewModel {
         }
     }
 
+    /// Fetches the caller's matches (most recent first, server cap
+    /// 50), then each seated round's hole-detail rows, and folds
+    /// them into the hole-by-hole summary. Best-effort: any failure
+    /// leaves the previous summary (or none) in place.
+    private func loadHoleGame(token: String) async {
+        guard let response = try? await api.matches(token: token) else { return }
+        let mine = response.matches.filter { $0.myMatchPlayerId != nil }
+        guard !mine.isEmpty else {
+            holeGame = nil
+            return
+        }
+
+        var detailsByMatch: [String: [HoleDetail]] = [:]
+        await withTaskGroup(of: (String, [HoleDetail]).self) { group in
+            for match in mine {
+                let matchId = match.id
+                group.addTask { [api] in
+                    let rows = (try? await api.holeDetail(matchId: matchId, token: token)) ?? []
+                    return (matchId, rows)
+                }
+            }
+            for await (matchId, rows) in group where !rows.isEmpty {
+                detailsByMatch[matchId] = rows
+            }
+        }
+
+        holeGame = HoleGameSummary.aggregate(matches: mine, detailsByMatch: detailsByMatch)
+    }
+
     func load(session: SessionStore) async {
         guard let token = session.token else {
             session.signOut()
@@ -111,6 +146,7 @@ final class StatsViewModel {
             stats = response.stats
             baselines = response.baselines
             phase = .loaded
+            await loadHoleGame(token: token)
         } catch let error as APIError where error.isUnauthorized {
             session.signOut()
         } catch let error as APIError where error.statusCode == 404 {

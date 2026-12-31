@@ -124,6 +124,15 @@ struct StatsView: View {
                 if stats.matchesPlayed > 0 {
                     AtAGlanceGrid(stats: stats, onImport: { showsImport = true })
                         .tutorialAnchor(TutorialAnchor.statsGlance, scrollable: true)
+                }
+
+                // Shot-tracking summary — shown whenever detail has
+                // been recorded, independent of the wins block.
+                if let holeGame = viewModel.holeGame {
+                    YourGameCard(summary: holeGame)
+                }
+
+                if stats.matchesPlayed > 0 {
                     WinsByGameGrid(wins: stats.winsByGame)
                 }
 
@@ -1059,6 +1068,143 @@ private struct AtAGlanceGrid: View {
                     .font(SticksFont.mono(9))
                     .kerning(0.6)
                     .foregroundStyle(Color.sticksFaint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color.sticksPanel2)
+        .clipShape(.rect(cornerRadius: 10))
+    }
+}
+
+// MARK: - Your game, hole by hole
+
+/// The shot-tracking summary from the optional hole sheet — the
+/// same card the website Stats page shows. Rates with too few
+/// attempts are withheld ("only N so far") rather than dressed up,
+/// and every tile says what it is out of. Aggregated on-device by
+/// the view model (the mobile /stats payload has no such summary).
+private struct YourGameCard: View {
+    let summary: HoleGameSummary
+
+    var body: some View {
+        StatsSectionCard(title: "Your game, hole by hole") {
+            Text("\(summary.holesLogged) HOLES LOGGED")
+                .font(SticksFont.mono(9))
+                .kerning(0.8)
+                .foregroundStyle(Color.sticksFaint)
+        } content: {
+            VStack(alignment: .leading, spacing: 10) {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                    spacing: 10
+                ) {
+                    fairwaysTile
+                    greensTile
+                    puttsPerRoundTile
+                    puttsPerGreenTile
+                    scramblingTile
+                    sandSavesTile
+                }
+
+                Text("From the optional hole sheet. Rates are withheld until there are enough attempts to mean something, and each shows what it is out of.")
+                    .font(SticksFont.sans(11))
+                    .foregroundStyle(Color.sticksMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var fairwaysTile: some View {
+        tile(
+            label: "FAIRWAYS",
+            value: percentText(summary.rate(hits: summary.fairwayHits, attempts: summary.fairwayAttempts)),
+            lines: rateLines(attempts: summary.fairwayAttempts, shownLine: "\(summary.fairwayAttempts) attempts", foot: "Par 3s excluded")
+        )
+    }
+
+    private var greensTile: some View {
+        tile(
+            label: "GREENS IN REG",
+            value: percentText(summary.rate(hits: summary.girHits, attempts: summary.girAttempts)),
+            lines: rateLines(attempts: summary.girAttempts, shownLine: "\(summary.girAttempts) attempts", foot: nil)
+        )
+    }
+
+    private var puttsPerRoundTile: some View {
+        tile(
+            label: "PUTTS / ROUND",
+            value: summary.puttsPerRound.map { String(format: "%.1f", $0) } ?? "—",
+            lines: summary.puttsHoles > 0 ? ["Per 18 holes"] : ["nothing logged yet"]
+        )
+    }
+
+    private var puttsPerGreenTile: some View {
+        tile(
+            label: "PUTTS / GREEN",
+            value: summary.puttsPerGreen.map { String(format: "%.1f", $0) } ?? "—",
+            lines: summary.puttsOnGreensHoles > 0 ? ["Greens hit only"] : ["nothing logged yet"]
+        )
+    }
+
+    private var scramblingTile: some View {
+        tile(
+            label: "SCRAMBLING",
+            value: percentText(summary.rate(hits: summary.scrambleSaves, attempts: summary.scrambleAttempts)),
+            lines: rateLines(attempts: summary.scrambleAttempts, shownLine: nil, foot: "Missed green, still par")
+        )
+    }
+
+    private var sandSavesTile: some View {
+        tile(
+            label: "SAND SAVES",
+            value: percentText(summary.rate(hits: summary.sandSaves, attempts: summary.sandAttempts)),
+            lines: summary.sandAttempts == 0
+                ? ["nothing logged yet", "Greenside bunker, still par"]
+                : rateLines(attempts: summary.sandAttempts, shownLine: "\(summary.sandAttempts) attempts", foot: "Greenside bunker, still par")
+        )
+    }
+
+    /// Withheld-rate caption pair, website wording: thin samples
+    /// say how few attempts there were; shown rates still name the
+    /// denominator in the foot line.
+    private func rateLines(attempts: Int, shownLine: String?, foot: String?) -> [String] {
+        var lines: [String] = []
+        if attempts < HoleGameSummary.minimumAttempts {
+            lines.append(attempts == 0 ? "nothing logged yet" : "only \(attempts) so far")
+        } else if let shownLine {
+            lines.append(shownLine)
+        }
+        if let foot { lines.append(foot) }
+        return lines
+    }
+
+    private func percentText(_ rate: Double?) -> String {
+        guard let rate else { return "—" }
+        return "\(Int((rate * 100).rounded()))%"
+    }
+
+    private func tile(label: String, value: String, lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(SticksFont.mono(9))
+                .kerning(0.8)
+                .foregroundStyle(Color.sticksFaint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Text(value)
+                .font(SticksFont.display(22, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(Color.sticksInk)
+
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                Text(line)
+                    .font(index == 0 ? SticksFont.sans(11) : SticksFont.mono(9))
+                    .kerning(index == 0 ? 0 : 0.4)
+                    .foregroundStyle(index == 0 ? Color.sticksMuted : Color.sticksFaint)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
