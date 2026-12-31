@@ -628,12 +628,13 @@ struct RecapTabView: View {
             .kerning(0.5)
             .foregroundStyle(color)
             .padding(.top, 6)
+        let beforeLabel = holes.allSatisfy { $0.samples > 1 } ? "AVERAGE" : "BEFORE"
         GridRow {
             Text("HOLE")
                 .frame(minWidth: 38, alignment: .leading)
             Text("THIS ROUND")
                 .gridColumnAlignment(.center)
-            Text("BEFORE")
+            Text(beforeLabel)
                 .gridColumnAlignment(.center)
             Text("CHANGE")
                 .gridColumnAlignment(.trailing)
@@ -657,7 +658,7 @@ struct RecapTabView: View {
             }
             .font(SticksFont.mono(12.5, weight: .semibold))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(holeOrdinal(hole.hole)) hole, \(historyNumber(hole.now)) this round, \(historyBefore(hole)) before, change \(String(format: "%+.1f", hole.delta ?? (hole.now - hole.before)))")
+            .accessibilityLabel("\(holeOrdinal(hole.hole)) hole, \(historyNumber(hole.now)) this round, \(historyBefore(hole)) \(beforeLabel.lowercased()), change \(String(format: "%+.1f", hole.delta ?? (hole.now - hole.before)))")
         }
         if more > 0 {
             Text("+\(more) more")
