@@ -1286,6 +1286,12 @@ nonisolated struct APIClient {
 
     /// GET /matches/:id/hole-detail — the caller's OWN recorded detail
     /// for this round (first person; nobody else's is ever returned).
+    func holeGame(token: String) async throws -> HoleGameResponse {
+        let request = makeRequest(path: "me/hole-detail", method: "GET", token: token)
+        return try await perform(request)
+    }
+
+    /// GET /matches/:id/hole-detail — the caller's rows for one round.
     func holeDetail(matchId: String, token: String) async throws -> [HoleDetail] {
         let request = makeRequest(path: "matches/\(matchId)/hole-detail", method: "GET", token: token)
         let response: HoleDetailListResponse = try await perform(request)

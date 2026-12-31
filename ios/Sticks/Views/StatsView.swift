@@ -129,7 +129,7 @@ struct StatsView: View {
                 // Shot-tracking summary — shown whenever detail has
                 // been recorded, independent of the wins block.
                 if let holeGame = viewModel.holeGame {
-                    YourGameCard(summary: holeGame)
+                    YourGameCard(summary: holeGame.summary, minimum: holeGame.minimumSample)
                 }
 
                 if stats.matchesPlayed > 0 {
@@ -1088,10 +1088,12 @@ private struct AtAGlanceGrid: View {
 /// the view model (the mobile /stats payload has no such summary).
 private struct YourGameCard: View {
     let summary: HoleGameSummary
+    /// Attempts a rate needs before it shows — sent by the server.
+    let minimum: Int
 
     var body: some View {
         StatsSectionCard(title: "Your game, hole by hole") {
-            Text("\(summary.holesLogged) HOLES LOGGED")
+            Text("\(summary.holesLogged) \(summary.holesLogged == 1 ? "HOLE" : "HOLES") LOGGED")
                 .font(SticksFont.mono(9))
                 .kerning(0.8)
                 .foregroundStyle(Color.sticksFaint)
@@ -1101,15 +1103,18 @@ private struct YourGameCard: View {
                     columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
                     spacing: 10
                 ) {
-                    fairwaysTile
-                    greensTile
-                    puttsPerRoundTile
-                    puttsPerGreenTile
-                    scramblingTile
-                    sandSavesTile
+                    rateTile("FAIRWAYS", summary.fairways, foot: "Par 3s excluded")
+                    rateTile("GREENS IN REG", summary.greensInRegulation, foot: nil)
+                    averageTile("PUTTS / ROUND", summary.puttsPerRound, caption: "Per 18 holes")
+                    averageTile("PUTTS / GREEN", summary.puttsPerGir, caption: "Greens hit only")
+                    rateTile("SCRAMBLING", summary.scrambling, foot: "Missed green, still par")
+                    rateTile("SAND SAVES", summary.sandSaves, foot: "Greenside bunker, still par")
                 }
+                averageTile("PENALTIES / ROUND", summary.penaltiesPerRound, caption: "Per 18 holes")
 
-                Text("From the optional hole sheet. Rates are withheld until there are enough attempts to mean something, and each shows what it is out of.")
+                missSection
+
+                Text("From the optional hole sheet, across every round you've logged. Rates wait for \(minimum) attempts so they mean something.")
                     .font(SticksFont.sans(11))
                     .foregroundStyle(Color.sticksMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1117,73 +1122,126 @@ private struct YourGameCard: View {
         }
     }
 
-    private var fairwaysTile: some View {
-        tile(
-            label: "FAIRWAYS",
-            value: percentText(summary.rate(hits: summary.fairwayHits, attempts: summary.fairwayAttempts)),
-            lines: rateLines(attempts: summary.fairwayAttempts, shownLine: "\(summary.fairwayAttempts) attempts", foot: "Par 3s excluded")
-        )
-    }
+    // MARK: Miss tendencies
 
-    private var greensTile: some View {
-        tile(
-            label: "GREENS IN REG",
-            value: percentText(summary.rate(hits: summary.girHits, attempts: summary.girAttempts)),
-            lines: rateLines(attempts: summary.girAttempts, shownLine: "\(summary.girAttempts) attempts", foot: nil)
-        )
-    }
+    private var missSection: some View {
+        let fairway = summary.fairwayMisses
+        let green = summary.greenMisses
 
-    private var puttsPerRoundTile: some View {
-        tile(
-            label: "PUTTS / ROUND",
-            value: summary.puttsPerRound.map { String(format: "%.1f", $0) } ?? "—",
-            lines: summary.puttsHoles > 0 ? ["Per 18 holes"] : ["nothing logged yet"]
-        )
-    }
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("DO YOU HAVE A SIDE?")
+                .font(SticksFont.mono(9))
+                .kerning(0.8)
+                .foregroundStyle(Color.sticksFaint)
 
-    private var puttsPerGreenTile: some View {
-        tile(
-            label: "PUTTS / GREEN",
-            value: summary.puttsPerGreen.map { String(format: "%.1f", $0) } ?? "—",
-            lines: summary.puttsOnGreensHoles > 0 ? ["Greens hit only"] : ["nothing logged yet"]
-        )
-    }
-
-    private var scramblingTile: some View {
-        tile(
-            label: "SCRAMBLING",
-            value: percentText(summary.rate(hits: summary.scrambleSaves, attempts: summary.scrambleAttempts)),
-            lines: rateLines(attempts: summary.scrambleAttempts, shownLine: nil, foot: "Missed green, still par")
-        )
-    }
-
-    private var sandSavesTile: some View {
-        tile(
-            label: "SAND SAVES",
-            value: percentText(summary.rate(hits: summary.sandSaves, attempts: summary.sandAttempts)),
-            lines: summary.sandAttempts == 0
-                ? ["nothing logged yet", "Greenside bunker, still par"]
-                : rateLines(attempts: summary.sandAttempts, shownLine: "\(summary.sandAttempts) attempts", foot: "Greenside bunker, still par")
-        )
-    }
-
-    /// Withheld-rate caption pair, website wording: thin samples
-    /// say how few attempts there were; shown rates still name the
-    /// denominator in the foot line.
-    private func rateLines(attempts: Int, shownLine: String?, foot: String?) -> [String] {
-        var lines: [String] = []
-        if attempts < HoleGameSummary.minimumAttempts {
-            lines.append(attempts == 0 ? "nothing logged yet" : "only \(attempts) so far")
-        } else if let shownLine {
-            lines.append(shownLine)
+            missRow(
+                "Off the tee",
+                of: fairway.left.of,
+                bars: [("Left", fairway.left, "Right", fairway.right)]
+            )
+            // Two axes, not four shares: a long-left miss counts on
+            // both, so these deliberately don't total 100%.
+            missRow(
+                "Into the green",
+                of: green.long.of,
+                bars: [
+                    ("Short", green.short, "Long", green.long),
+                    ("Left", green.left, "Right", green.right),
+                ]
+            )
         }
-        if let foot { lines.append(foot) }
-        return lines
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color.sticksPanel2)
+        .clipShape(.rect(cornerRadius: 10))
     }
 
-    private func percentText(_ rate: Double?) -> String {
-        guard let rate else { return "—" }
-        return "\(Int((rate * 100).rounded()))%"
+    private func missRow(
+        _ title: String,
+        of total: Int,
+        bars: [(String, HoleGameSummary.Rate, String, HoleGameSummary.Rate)]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(SticksFont.sans(12))
+                    .foregroundStyle(Color.sticksInk)
+                Spacer()
+                if total >= minimum {
+                    Text("\(total) misses")
+                        .font(SticksFont.mono(9))
+                        .foregroundStyle(Color.sticksFaint)
+                }
+            }
+
+            if total >= minimum, total > 0 {
+                ForEach(Array(bars.enumerated()), id: \.offset) { _, bar in
+                    splitBar(bar.0, bar.1.pct, bar.2, bar.3.pct)
+                }
+            } else {
+                Text(total == 0
+                     ? "Coming — log which way you miss and your pattern shows here after \(minimum)."
+                     : "Coming — only \(total) so far. Your pattern shows after \(minimum) misses with a direction.")
+                    .font(SticksFont.sans(11))
+                    .foregroundStyle(Color.sticksMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func splitBar(_ leading: String, _ leadingPct: Double?, _ trailing: String, _ trailingPct: Double?) -> some View {
+        VStack(spacing: 3) {
+            GeometryReader { proxy in
+                ZStack {
+                    Color.sticksFaint.opacity(0.18)
+                    HStack(spacing: 0) {
+                        Color.sticksGreen
+                            .frame(width: proxy.size.width * min(leadingPct ?? 0, 100) / 100)
+                        Spacer(minLength: 0)
+                        Color.sticksGreen.opacity(0.5)
+                            .frame(width: proxy.size.width * min(trailingPct ?? 0, 100) / 100)
+                    }
+                }
+            }
+            .frame(height: 8)
+            .clipShape(.capsule)
+
+            HStack {
+                Text("\(leading) \(percentText(leadingPct))")
+                Spacer()
+                Text("\(trailing) \(percentText(trailingPct))")
+            }
+            .font(SticksFont.mono(9))
+            .foregroundStyle(Color.sticksMuted)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Tiles
+
+    private func rateTile(_ label: String, _ rate: HoleGameSummary.Rate, foot: String?) -> some View {
+        let shown = rate.shownPct(minimum: minimum)
+        let caption: String = if rate.of == 0 {
+            "nothing logged yet"
+        } else if shown == nil {
+            "only \(rate.of) so far"
+        } else {
+            "\(rate.made) of \(rate.of)"
+        }
+        return tile(label: label, value: percentText(shown), lines: [caption] + (foot.map { [$0] } ?? []))
+    }
+
+    private func averageTile(_ label: String, _ value: Double?, caption: String) -> some View {
+        tile(
+            label: label,
+            value: value.map { String(format: "%.1f", $0) } ?? "—",
+            lines: [value == nil ? "nothing logged yet" : caption]
+        )
+    }
+
+    private func percentText(_ pct: Double?) -> String {
+        guard let pct else { return "—" }
+        return "\(pct.formatted(.number.precision(.fractionLength(0 ... 1))))%"
     }
 
     private func tile(label: String, value: String, lines: [String]) -> some View {
