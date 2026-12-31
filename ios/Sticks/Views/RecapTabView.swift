@@ -628,7 +628,7 @@ struct RecapTabView: View {
             .kerning(0.5)
             .foregroundStyle(color)
             .padding(.top, 6)
-        let beforeLabel = holes.allSatisfy { $0.samples > 1 } ? "AVERAGE" : "BEFORE"
+        let beforeLabel = "AVERAGE"
         GridRow {
             Text("HOLE")
                 .frame(minWidth: 38, alignment: .leading)
