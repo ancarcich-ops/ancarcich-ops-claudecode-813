@@ -334,9 +334,10 @@ struct HeaderControls: View {
 
 // MARK: - Tab header bar
 
-/// The non-Home tabs' top header: the tab's title leading, the shared
-/// HeaderControls trailing — same padding/background as Home's header
-/// so all four tabs read as one system.
+/// The non-Home tabs' top header: Home's wordmark leading, the shared
+/// HeaderControls trailing with no Home pill — identical to Home's
+/// header, so switching tabs doesn't shift anything. The tab's own
+/// heading sits at the top of its content.
 struct TabHeaderBar: View {
     let title: String
     let user: User
@@ -346,12 +347,14 @@ struct TabHeaderBar: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Text(title)
-                .font(SticksFont.display(26, weight: .bold))
-                .kerning(-0.4)
-                .foregroundStyle(Color.sticksInk)
+            // Same wordmark as Home, never truncated into "…":
+            // with the Home pill hidden there is room for it, and the
+            // header sits in the same place on every tab.
+            (Text("Sticks").foregroundStyle(Color.sticksInk)
+                + Text(".").foregroundStyle(Color.sticksGreen))
+                .font(SticksFont.display(26))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .fixedSize()
                 .layoutPriority(1)
 
             Spacer(minLength: 6)
@@ -360,7 +363,8 @@ struct TabHeaderBar: View {
                 user: user,
                 session: session,
                 showsCreate: $showsCreate,
-                tabSelection: $tabSelection
+                tabSelection: $tabSelection,
+                homePill: .hidden
             )
         }
         .padding(.horizontal, 20)
