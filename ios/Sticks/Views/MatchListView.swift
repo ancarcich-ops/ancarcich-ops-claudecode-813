@@ -247,8 +247,8 @@ struct MatchListView: View {
         ViewThatFits(in: .horizontal) {
             headerRow(wordmarkSize: 30, showsMark: true, homePill: .text)
             headerRow(wordmarkSize: 30, showsMark: false, homePill: .text)
-            headerRow(wordmarkSize: 26, showsMark: false, homePill: .icon)
-            headerRow(wordmarkSize: 22, showsMark: false, homePill: .icon)
+            headerRow(wordmarkSize: 26, showsMark: false, homePill: .hidden)
+            headerRow(wordmarkSize: 22, showsMark: false, homePill: .hidden)
             headerRow(wordmarkSize: 30, showsMark: false, homePill: .hidden)
             headerRow(wordmarkSize: 22, showsMark: false, homePill: .hidden)
         }
