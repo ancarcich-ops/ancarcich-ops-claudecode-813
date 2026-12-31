@@ -47,6 +47,12 @@ final class MatchDetailViewModel {
 
     private(set) var recapState: RecapState = .idle
 
+    /// The hole-detail sample floor, fetched with the recap when the
+    /// round carries hole detail — the recap payload itself doesn't
+    /// send it, and the floor is never hardcoded. Nil leaves today's
+    /// percentages off (counts still show).
+    private(set) var holeDetailFloor: Int?
+
     /// Whether the recap tab exists — a finished round with a recap.
     var hasRecap: Bool {
         if case .loaded = recapState { return true }
@@ -407,7 +413,11 @@ final class MatchDetailViewModel {
     func loadRecap(session: SessionStore) async {
         guard let token = session.token else { return }
         do {
-            recapState = .loaded(try await api.recap(matchId: matchId, token: token))
+            let recap = try await api.recap(matchId: matchId, token: token)
+            recapState = .loaded(recap)
+            if recap.holeDetail != nil, recap.holeDetail?.minimumSample == nil, recap.minimumSample == nil {
+                holeDetailFloor = try? await api.holeGame(token: token).minimumSample
+            }
         } catch let error as APIError where error.statusCode == 404 || error.statusCode == 403 {
             recapState = .none
         } catch let error as APIError {

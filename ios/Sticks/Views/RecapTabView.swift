@@ -85,6 +85,10 @@ struct RecapTabView: View {
     let detail: MatchDetail
     let sideGames: [SideGame]
     let teamConfig: TeamVsTeamConfig?
+    /// Sample floor for today's percentages, when the recap payload
+    /// doesn't carry one — fetched by the view model from the same
+    /// endpoint as the career card, so both screens share it.
+    var holeDetailFloor: Int? = nil
 
     @Environment(\.openURL) private var openURL
     /// Which opponent's swings are showing — nearest finish first, so
@@ -110,6 +114,7 @@ struct RecapTabView: View {
         VStack(alignment: .leading, spacing: 20) {
             headlineCard
             netRecapLine
+            roundGameSection
             TeamGamesCard(detail: detail, sideGames: sideGames, config: teamConfig)
             swingsSection
             theRoundSection
@@ -185,6 +190,78 @@ struct RecapTabView: View {
                 )
             }
         }
+    }
+
+    // MARK: Your game, this round
+
+    /// The caller's own hole detail for this round, beside the same
+    /// lines over every other round. Today's counts always show —
+    /// "10 of 14" is just what happened; today's *percentage* waits
+    /// for the server's sample floor, so three swings never get
+    /// compared against a career. Lines with nothing attempted drop.
+    @ViewBuilder
+    private var roundGameSection: some View {
+        if let card = recap.holeDetail ?? payload.holeDetail {
+            let floor = card.minimumSample ?? recap.minimumSample ?? holeDetailFloor
+            section("YOUR GAME, THIS ROUND") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(card.lines.filter { $0.of > 0 }).enumerated(), id: \.offset) { _, line in
+                        recapGameLine(
+                            label: line.label,
+                            value: recapCountText(made: line.made, of: line.of, floor: floor),
+                            usual: line.usualPct.map { "usually \(recapPctText($0))" }
+                        )
+                    }
+                    if let putts = card.putts {
+                        recapGameLine(
+                            label: "putts",
+                            value: "\(putts)",
+                            usual: card.usualPutts.map { "usually \(recapAverageText($0))" }
+                        )
+                    }
+                    if let penalties = card.penalties {
+                        recapGameLine(
+                            label: "penalties",
+                            value: "\(penalties)",
+                            usual: card.usualPenalties.map { "usually \(recapAverageText($0))" }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func recapGameLine(label: String, value: String, usual: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .font(SticksFont.sans(13))
+                .foregroundStyle(Color.sticksInk)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(SticksFont.mono(12))
+                .foregroundStyle(Color.sticksInk)
+            if let usual {
+                Text(usual)
+                    .font(SticksFont.mono(11))
+                    .foregroundStyle(Color.sticksMuted)
+            }
+        }
+    }
+
+    private func recapCountText(made: Int, of: Int, floor: Int?) -> String {
+        var text = "\(made) of \(of)"
+        if let floor, of >= floor, of > 0 {
+            text += " (\(recapPctText(Double(made) / Double(of) * 100)))"
+        }
+        return text
+    }
+
+    private func recapPctText(_ pct: Double) -> String {
+        "\(pct.formatted(.number.precision(.fractionLength(0 ... 1))))%"
+    }
+
+    private func recapAverageText(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)))
     }
 
     // MARK: Where the match was won

@@ -128,7 +128,8 @@ struct MatchDetailView: View {
                                         sideGames: viewModel.response?.sideGames ?? [],
                                         teamConfig: TeamVsTeamConfig.decode(
                                             from: viewModel.response?.sideGameConfigs["TEAM_VS_TEAM"]
-                                        )
+                                        ),
+                                        holeDetailFloor: viewModel.holeDetailFloor
                                     )
                                 } else if selectedTab == .liveOdds,
                                    isMarketPriced(detail),

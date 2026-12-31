@@ -129,7 +129,9 @@ struct StatsView: View {
                 // Shot-tracking summary — shown whenever detail has
                 // been recorded, independent of the wins block.
                 if let holeGame = viewModel.holeGame {
-                    YourGameCard(summary: holeGame.summary, minimum: holeGame.minimumSample)
+                    YourGameCard(summary: holeGame.summary, minimum: holeGame.minimumSample, response: holeGame) { range in
+                        Task { await viewModel.selectHoleGameRange(range, session: session) }
+                    }
                 }
 
                 if stats.matchesPlayed > 0 {
@@ -1084,20 +1086,65 @@ private struct AtAGlanceGrid: View {
 /// The shot-tracking summary from the optional hole sheet — the
 /// same card the website Stats page shows. Rates with too few
 /// attempts are withheld ("only N so far") rather than dressed up,
-/// and every tile says what it is out of. Aggregated on-device by
-/// the view model (the mobile /stats payload has no such summary).
+/// and every tile says what it is out of. The range picker is built
+/// from the server's `ranges` list; a range with nothing logged
+/// keeps the card and says so, rather than vanishing.
 private struct YourGameCard: View {
     let summary: HoleGameSummary
     /// Attempts a rate needs before it shows — sent by the server.
     let minimum: Int
+    /// The full response — carries the applied range, how many
+    /// rounds went in, and the picker's choices.
+    let response: HoleGameResponse
+    var onSelectRange: (String) -> Void
+
+    private var selectedRangeLabel: String {
+        let ranges = response.ranges ?? []
+        return ranges.first(where: { $0.value == response.range })?.label
+            ?? response.range ?? "All"
+    }
 
     var body: some View {
         StatsSectionCard(title: "Your game, hole by hole") {
-            Text("\(summary.holesLogged) \(summary.holesLogged == 1 ? "HOLE" : "HOLES") LOGGED")
-                .font(SticksFont.mono(9))
-                .kerning(0.8)
-                .foregroundStyle(Color.sticksFaint)
+            VStack(alignment: .trailing, spacing: 4) {
+                if let ranges = response.ranges, !ranges.isEmpty {
+                    Menu {
+                        ForEach(ranges, id: \.value) { option in
+                            Button(option.label) { onSelectRange(option.value) }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(selectedRangeLabel)
+                            Image(systemName: "chevron.down")
+                                .font(SticksFont.mono(8))
+                        }
+                        .font(SticksFont.mono(10))
+                        .foregroundStyle(Color.sticksInk)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(Color.sticksPanel2)
+                        .clipShape(.capsule)
+                    }
+                    .accessibilityLabel("Range: \(selectedRangeLabel)")
+                }
+                Text(coveredText)
+                    .font(SticksFont.mono(9))
+                    .kerning(0.8)
+                    .foregroundStyle(Color.sticksFaint)
+            }
         } content: {
+            if summary.holesLogged == 0 {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Nothing logged in this range yet.")
+                        .font(SticksFont.sans(12))
+                        .foregroundStyle(Color.sticksInk)
+                    Text("Pick a wider range above — your earlier rounds are still there.")
+                        .font(SticksFont.sans(11))
+                        .foregroundStyle(Color.sticksMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
             VStack(alignment: .leading, spacing: 10) {
                 LazyVGrid(
                     columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
@@ -1114,12 +1161,22 @@ private struct YourGameCard: View {
 
                 missSection
 
-                Text("From the optional hole sheet, across every round you've logged. Rates wait for \(minimum) attempts so they mean something.")
+                Text("From the optional hole sheet. Rates wait for \(minimum) attempts so they mean something.")
                     .font(SticksFont.sans(11))
                     .foregroundStyle(Color.sticksMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            }
         }
+    }
+
+    /// "6 rounds · 108 holes" when the server sends the count —
+    /// a narrower label than the range claims would lie.
+    private var coveredText: String {
+        if let rounds = response.roundsCovered {
+            return "\(rounds) \(rounds == 1 ? "ROUND" : "ROUNDS") · \(summary.holesLogged) \(summary.holesLogged == 1 ? "HOLE" : "HOLES")"
+        }
+        return "\(summary.holesLogged) \(summary.holesLogged == 1 ? "HOLE" : "HOLES") LOGGED"
     }
 
     // MARK: Miss tendencies

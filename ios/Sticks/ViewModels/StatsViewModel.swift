@@ -32,6 +32,8 @@ final class StatsViewModel {
     /// "Your game, hole by hole" (GET /me/hole-detail). Nil until
     /// loaded, and while the caller has never logged a hole.
     private(set) var holeGame: HoleGameResponse?
+    /// The range currently applied to the hole-detail card.
+    private(set) var holeGameRange: String?
 
     private let api: APIClient
 
@@ -103,13 +105,32 @@ final class StatsViewModel {
         }
     }
 
+    /// Picks a range for the hole-detail card and reloads it. The
+    /// choices come from the server's `ranges` list. A range with
+    /// nothing logged keeps the card (and its picker) on screen; a
+    /// failed reload keeps the previous range's numbers.
+    func selectHoleGameRange(_ range: String, session: SessionStore) async {
+        guard let token = session.token else {
+            session.signOut()
+            return
+        }
+        await loadHoleGame(token: token, range: range)
+    }
+
     /// Best-effort: a failed refresh keeps the previous summary.
-    private func loadHoleGame(token: String) async {
+    /// On the initial (whole-career) load an empty summary hides the
+    /// card; on a range load it stays, showing its empty state.
+    private func loadHoleGame(token: String, range: String? = nil) async {
         do {
-            let response = try await api.holeGame(token: token)
-            holeGame = response.summary.holesLogged > 0 ? response : nil
+            let response = try await api.holeGame(token: token, range: range)
+            holeGameRange = response.range ?? range
+            if range == nil, response.summary.holesLogged == 0 {
+                holeGame = nil
+            } else {
+                holeGame = response
+            }
         } catch let error as APIError where error.statusCode == 404 {
-            holeGame = nil
+            if range == nil { holeGame = nil }
         } catch {}
     }
 

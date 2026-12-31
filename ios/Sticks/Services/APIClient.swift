@@ -1286,8 +1286,12 @@ nonisolated struct APIClient {
 
     /// GET /matches/:id/hole-detail — the caller's OWN recorded detail
     /// for this round (first person; nobody else's is ever returned).
-    func holeGame(token: String) async throws -> HoleGameResponse {
-        let request = makeRequest(path: "me/hole-detail", method: "GET", token: token)
+    func holeGame(token: String, range: String? = nil) async throws -> HoleGameResponse {
+        let request = makeRequest(
+            path: "me/hole-detail", method: "GET",
+            queryItems: range.map { [URLQueryItem(name: "range", value: $0)] } ?? [],
+            token: token
+        )
         return try await perform(request)
     }
 

@@ -12,8 +12,19 @@
 import Foundation
 
 nonisolated struct HoleGameResponse: Decodable, Equatable {
+    nonisolated struct RangeOption: Decodable, Equatable {
+        let value: String
+        let label: String
+    }
+
     let summary: HoleGameSummary
     let minimumSample: Int
+    /// The range the server actually applied, and how many rounds
+    /// went into it. Nil on payloads that predate ranges.
+    let range: String?
+    let roundsCovered: Int?
+    /// The picker's choices — built from this list, never hardcoded.
+    let ranges: [RangeOption]?
 }
 
 nonisolated struct HoleGameSummary: Decodable, Equatable {

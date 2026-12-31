@@ -32,9 +32,14 @@ nonisolated struct RoundRecap: Decodable {
     /// about somebody else's round.
     let history: RecapHistory?
     let historyLabel: String?
+    /// The caller's hole detail for this round. Null unless they
+    /// logged it; decoded leniently like the rest of the recap.
+    let holeDetail: RoundHoleDetailCard?
+    /// The sample floor for today's percentages, when sent here.
+    let minimumSample: Int?
 
     private enum CodingKeys: String, CodingKey {
-        case seat, scoringMode, headline, recap, netRecap, history, historyLabel
+        case seat, scoringMode, headline, recap, netRecap, history, historyLabel, holeDetail, minimumSample
     }
 
     init(from decoder: Decoder) throws {
@@ -48,6 +53,8 @@ nonisolated struct RoundRecap: Decodable {
         netRecap = try? container.decodeIfPresent(RecapBody.self, forKey: .netRecap)
         history = try? container.decodeIfPresent(RecapHistory.self, forKey: .history)
         historyLabel = try? container.decodeIfPresent(String.self, forKey: .historyLabel)
+        holeDetail = try? container.decodeIfPresent(RoundHoleDetailCard.self, forKey: .holeDetail)
+        minimumSample = try? container.decodeIfPresent(Int.self, forKey: .minimumSample)
     }
 }
 
@@ -74,11 +81,12 @@ nonisolated struct RecapBody: Decodable {
     let byPar: [RecapByParRow]
     let difficulty: [RecapDifficultyRow]
     let swings: [RecapSwing]
+    let holeDetail: RoundHoleDetailCard?
 
     static let empty = RecapBody()
 
     private enum CodingKeys: String, CodingKey {
-        case totals, arc, best, worst, distribution, byPar, difficulty, swings
+        case totals, arc, best, worst, distribution, byPar, difficulty, swings, holeDetail
     }
 
     init() {
@@ -90,6 +98,7 @@ nonisolated struct RecapBody: Decodable {
         byPar = []
         difficulty = []
         swings = []
+        holeDetail = nil
     }
 
     init(from decoder: Decoder) throws {
@@ -102,6 +111,7 @@ nonisolated struct RecapBody: Decodable {
         byPar = (try? container.decodeIfPresent([RecapByParRow].self, forKey: .byPar)) ?? []
         difficulty = (try? container.decodeIfPresent([RecapDifficultyRow].self, forKey: .difficulty)) ?? []
         swings = (try? container.decodeIfPresent([RecapSwing].self, forKey: .swings)) ?? []
+        holeDetail = try? container.decodeIfPresent(RoundHoleDetailCard.self, forKey: .holeDetail)
     }
 }
 
@@ -205,6 +215,45 @@ nonisolated struct RecapSwing: Decodable {
 /// capped and in hole order; render them exactly as given.
 /// `kind` and `rounds` only feed the heading (`historyLabel`) and are
 /// never rendered as rows. Only ever present for the caller's own seat.
+/// The caller's own hole detail for THIS round (Slice: recap figures):
+/// today's counts, each beside the same line over every other round.
+/// `usualPct` is nil until there is an other-round comparison — an
+/// absence, never a zero.
+nonisolated struct RoundHoleDetailCard: Decodable {
+    nonisolated struct Line: Decodable {
+        let key: String?
+        let label: String
+        let made: Int
+        let of: Int
+        let usualPct: Double?
+    }
+
+    nonisolated struct MissCounts: Decodable {
+        let left: Int?
+        let right: Int?
+    }
+
+    nonisolated struct GreenMissCounts: Decodable {
+        let long: Int?
+        let short: Int?
+        let left: Int?
+        let right: Int?
+    }
+
+    let holesLogged: Int?
+    let lines: [Line]
+    /// Round totals, not averages.
+    let putts: Int?
+    let penalties: Int?
+    let usualPutts: Double?
+    let usualPenalties: Double?
+    let fairwayMissCounts: MissCounts?
+    let greenMissCounts: GreenMissCounts?
+    /// The floor for showing today's percentage, when the server
+    /// sends it with the card.
+    let minimumSample: Int?
+}
+
 nonisolated struct RecapHistory: Decodable {
     let rounds: Int?
     let kind: String?
