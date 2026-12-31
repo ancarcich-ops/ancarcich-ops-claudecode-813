@@ -271,7 +271,7 @@ struct MatchCardView: View {
                         .lineLimit(1)
 
                     if let handicap = player.handicap {
-                        Text("HCP \(handicap, specifier: "%.1f")")
+                        Text("Handicap \(handicap, specifier: "%.1f")")
                             .font(SticksFont.mono(10))
                             .foregroundStyle(Color.sticksMuted)
                     }
@@ -370,7 +370,7 @@ private struct UpcomingOddsRow: View {
                     .lineLimit(1)
 
                 if let handicap = player.handicap {
-                    Text("hcp \(MatchCardMath.handicapText(handicap))")
+                    Text("Handicap \(MatchCardMath.handicapText(handicap))")
                         .font(SticksFont.mono(10))
                         .foregroundStyle(Color.sticksMuted)
                         .layoutPriority(-1)
@@ -451,7 +451,7 @@ private struct LivePlayerBlock: View {
                 .lineLimit(1)
 
             if let handicap = player.handicap {
-                Text("hcp \(MatchCardMath.handicapText(handicap))")
+                Text("Handicap \(MatchCardMath.handicapText(handicap))")
                     .font(SticksFont.mono(10))
                     .foregroundStyle(Color.sticksMuted)
                     .layoutPriority(-1)
@@ -496,21 +496,29 @@ private struct LivePlayerBlock: View {
         }
     }
 
+    private func thruPill(holesPlayed: Int) -> some View {
+        Text("THRU \(holesPlayed) OF \(match.holes)")
+            .font(SticksFont.mono(10))
+            .kerning(0.8)
+            .foregroundStyle(Color.sticksMuted)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(Color.sticksPanel2)
+            .clipShape(.capsule)
+    }
+
     private func progressRow(holesPlayed: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text("THRU \(holesPlayed) OF \(match.holes)")
-                    .font(SticksFont.mono(10))
-                    .kerning(0.8)
-                    .foregroundStyle(Color.sticksMuted)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Color.sticksPanel2)
-                    .clipShape(.capsule)
-
-                NineSummaryPill(match: match, player: player, holesPlayed: holesPlayed)
-
-                Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    thruPill(holesPlayed: holesPlayed)
+                    NineSummaryPill(match: match, player: player, holesPlayed: holesPlayed)
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    thruPill(holesPlayed: holesPlayed)
+                    NineSummaryPill(match: match, player: player, holesPlayed: holesPlayed)
+                }
             }
 
             if let chip = MatchCardMath.momentumChip(for: player, in: match) {
@@ -658,7 +666,7 @@ private struct FinalPlayerBlock: View {
             }
 
             if let handicap = player.handicap {
-                Text("HCP \(handicap, specifier: "%.1f")")
+                Text("Handicap \(handicap, specifier: "%.1f")")
                     .font(SticksFont.mono(10))
                     .foregroundStyle(Color.sticksMuted)
             }
@@ -677,19 +685,18 @@ private struct FinalPlayerBlock: View {
 
     // MARK: Summary pills
 
+    /// The full "FRONT 9 / BACK 9 / TOTAL" wording, always — when
+    /// both pills won't sit side by side they stack (the web layout),
+    /// they never shrink to F9/B9/TOT.
     private var summaryPills: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
-                totalsPill(compact: false)
-                ninesToParPill(compact: false)
-            }
-            HStack(spacing: 6) {
-                totalsPill(compact: true)
-                ninesToParPill(compact: true)
+                totalsPill
+                ninesToParPill
             }
             VStack(alignment: .leading, spacing: 6) {
-                totalsPill(compact: false)
-                ninesToParPill(compact: false)
+                totalsPill
+                ninesToParPill
             }
         }
     }
@@ -706,28 +713,28 @@ private struct FinalPlayerBlock: View {
 
     /// "FRONT 9 44 · BACK 9 40 · TOTAL 84" — 9-hole rounds collapse to
     /// just the total.
-    private func totalsPill(compact: Bool) -> some View {
+    private var totalsPill: some View {
         var parts: [Text] = []
         if match.holes > 9 {
-            parts.append(segment(label: compact ? "F9" : "FRONT 9", value: frontStrokes))
-            parts.append(segment(label: compact ? "B9" : "BACK 9", value: backStrokes))
+            parts.append(segment(label: "FRONT 9", value: frontStrokes))
+            parts.append(segment(label: "BACK 9", value: backStrokes))
         }
-        parts.append(segment(label: compact ? "TOT" : "TOTAL", value: totalStrokes))
+        parts.append(segment(label: "TOTAL", value: totalStrokes))
 
         let separator = Text(" · ").foregroundStyle(Color.sticksMuted.opacity(0.6))
         return pill(parts.dropFirst().reduce(parts[0]) { $0 + separator + $1 })
     }
 
     /// "FRONT +8 | BACK +6" — colored per-nine to par, 18-hole only.
-    @ViewBuilder private func ninesToParPill(compact: Bool) -> some View {
+    @ViewBuilder private var ninesToParPill: some View {
         if match.holes > 9 {
             let front = MatchCardMath.toPar(for: player, holes: 1 ... 9, in: match)
             let back = MatchCardMath.toPar(for: player, holes: 10 ... 18, in: match)
             pill(
-                Text("\(compact ? "F" : "FRONT") ").foregroundStyle(Color.sticksMuted)
+                Text("FRONT ").foregroundStyle(Color.sticksMuted)
                     + coloredToPar(front)
                     + Text(" | ").foregroundStyle(Color.sticksMuted.opacity(0.6))
-                    + Text("\(compact ? "B" : "BACK") ").foregroundStyle(Color.sticksMuted)
+                    + Text("BACK ").foregroundStyle(Color.sticksMuted)
                     + coloredToPar(back)
             )
         }
@@ -766,18 +773,16 @@ private struct FinalPlayerBlock: View {
 // MARK: - Nine summary pill
 
 /// "FRONT 9 39 · BACK 9 — · TOTAL 39 (9h)" — mirrors the web's live-card
-/// summary. 9-hole rounds collapse to just "TOTAL n (mh)". ViewThatFits
-/// falls back to an abbreviated form on narrow widths.
+/// summary. 9-hole rounds collapse to just "TOTAL n (mh)". The labels
+/// are always spelled out; callers stack this pill onto its own line
+/// when it won't fit beside its neighbours.
 private struct NineSummaryPill: View {
     let match: MatchSummary
     let player: MatchPlayerSummary
     let holesPlayed: Int
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            pill(text(compact: false))
-            pill(text(compact: true))
-        }
+        pill(text)
     }
 
     private func pill(_ content: Text) -> some View {
@@ -801,15 +806,15 @@ private struct NineSummaryPill: View {
         }
     }
 
-    private func text(compact: Bool) -> Text {
+    private var text: Text {
         var parts: [Text] = []
         // 18-hole rounds get the nine splits; 9-hole rounds just the total.
         if match.holes > 9 {
-            parts.append(segment(label: compact ? "F9" : "FRONT 9", value: frontTotal))
-            parts.append(segment(label: compact ? "B9" : "BACK 9", value: backTotal))
+            parts.append(segment(label: "FRONT 9", value: frontTotal))
+            parts.append(segment(label: "BACK 9", value: backTotal))
         }
         parts.append(
-            segment(label: compact ? "TOT" : "TOTAL", value: roundTotal)
+            segment(label: "TOTAL", value: roundTotal)
                 + Text(" (\(holesPlayed)h)").foregroundStyle(Color.sticksMuted)
         )
 
