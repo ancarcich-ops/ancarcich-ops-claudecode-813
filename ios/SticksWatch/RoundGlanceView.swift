@@ -147,7 +147,7 @@ struct RoundGlanceView: View {
         HStack {
             VStack(alignment: .leading, spacing: 0) {
                 Text("HOLE \(displayedHoleNumber)")
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 15, weight: .bold))
                     .kerning(0.5)
                 // The target par arrives with the reply snapshot.
                 Text("PAR \(snapshot.par)")
