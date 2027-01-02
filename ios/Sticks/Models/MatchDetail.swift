@@ -171,6 +171,11 @@ nonisolated struct MatchDetail: Decodable, Identifiable, Hashable {
     /// Slice 93: server-computed score highlights, already sorted —
     /// rendered as-is, never recomputed client-side.
     var highlights: [MatchHighlight]
+    /// Comments by target ("round" / "hole:<matchPlayerId>:<hole>"),
+    /// oldest first. NIL until the server ships
+    /// docs/comments-spec.md — that absence is the rollout switch:
+    /// every comments UI hides while nil, and `{}` turns it on.
+    var comments: [String: [MatchComment]]?
     let isCreator: Bool
     let myMatchPlayerId: String?
     /// Slice 61: true when the caller holds no seat AND at least one seat
@@ -195,7 +200,7 @@ nonisolated struct MatchDetail: Decodable, Identifiable, Hashable {
     private enum CodingKeys: String, CodingKey {
         case id, courseName, scheduledAt, status, holes, startingHole
         case scoringMode, format, uiFormat, teamHandicapMode
-        case reactionEmoji, reactions, highlights
+        case reactionEmoji, reactions, highlights, comments
         case isCreator, myMatchPlayerId, canClaimSeat
         case pars, strokeIndex, players
         case createdByUsername, createdBy, creator
@@ -222,6 +227,7 @@ nonisolated struct MatchDetail: Decodable, Identifiable, Hashable {
         reactionEmoji = (try? container.decodeIfPresent([String].self, forKey: .reactionEmoji)) ?? []
         reactions = (try? container.decodeIfPresent([String: [Reaction]].self, forKey: .reactions)) ?? [:]
         highlights = (try? container.decodeIfPresent([MatchHighlight].self, forKey: .highlights)) ?? []
+        comments = (try? container.decodeIfPresent([String: [MatchComment]].self, forKey: .comments)) ?? nil
         isCreator = try container.decode(Bool.self, forKey: .isCreator)
         myMatchPlayerId = try container.decodeIfPresent(String.self, forKey: .myMatchPlayerId)
         canClaimSeat = (try? container.decode(Bool.self, forKey: .canClaimSeat)) ?? false
@@ -262,6 +268,15 @@ nonisolated struct MatchDetail: Decodable, Identifiable, Hashable {
     /// A target key's tallies — empty when the server sent none for it.
     func tallies(for key: String) -> [Reaction] {
         reactions[key] ?? []
+    }
+
+    /// True once the server ships comments (the payload carried a
+    /// `comments` key, even an empty one) — the comments rollout switch.
+    var commentsEnabled: Bool { comments != nil }
+
+    /// A target key's comments, oldest first as sent.
+    func comments(for key: String) -> [MatchComment] {
+        comments?[key] ?? []
     }
 
     /// Score entry is allowed only for golfers seated in the round —

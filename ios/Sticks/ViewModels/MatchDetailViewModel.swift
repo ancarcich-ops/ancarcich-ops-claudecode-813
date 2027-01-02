@@ -36,6 +36,10 @@ final class MatchDetailViewModel {
     /// a second tap on the same chip waits instead of double-firing.
     private var pendingReactions: Set<String> = []
 
+    /// Comments: target keys with a post/delete in flight — a second
+    /// Post on the same target waits instead of double-firing.
+    private var pendingComments: Set<String> = []
+
     /// Slice 101: the post-round recap. `.none` is the 404 case — a
     /// round with nothing scored has NO recap entry point at all.
     enum RecapState {
@@ -758,6 +762,93 @@ final class MatchDetailViewModel {
             )
             if var updated = response {
                 updated.match.reactions[targetKey] = result.reactions
+                response = updated
+            }
+        } catch let error as APIError where error.isUnauthorized {
+            session.signOut()
+        } catch {
+            await load(session: session, quiet: true)
+        }
+    }
+
+    /// Posts the caller's comment on the round or a scored hole:
+    /// optimistic append first, then the POST, then reconciliation
+    /// with the server's full post-write list. Hole-level targets
+    /// parse their matchPlayerId + hole out of the key — the two ride
+    /// along together or neither. A failure quiet-refetches to
+    /// restore the truth; a 401 signs out.
+    func postComment(text: String, targetKey: String, session: SessionStore) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 500 else { return }
+        guard let token = session.token else {
+            session.signOut()
+            return
+        }
+        guard !pendingComments.contains(targetKey) else { return }
+        pendingComments.insert(targetKey)
+        defer { pendingComments.remove(targetKey) }
+
+        let optimistic = MatchComment(
+            id: "temp-\(UUID().uuidString)",
+            displayName: session.user?.displayName ?? session.user?.username ?? "You",
+            text: trimmed,
+            createdAt: ISO8601DateFormatter().string(from: Date()),
+            mine: true
+        )
+        if var updated = response {
+            var map = updated.match.comments ?? [:]
+            map[targetKey, default: []].append(optimistic)
+            updated.match.comments = map
+            response = updated
+        }
+
+        let holeTarget = ReactionTarget.holePlayerId(forKey: targetKey)
+        do {
+            let result = try await api.postComment(
+                matchId: matchId,
+                text: trimmed,
+                matchPlayerId: holeTarget?.matchPlayerId,
+                hole: holeTarget?.hole,
+                token: token
+            )
+            if var updated = response {
+                var map = updated.match.comments ?? [:]
+                map[targetKey] = result.comments
+                updated.match.comments = map
+                response = updated
+            }
+        } catch let error as APIError where error.isUnauthorized {
+            session.signOut()
+        } catch {
+            await load(session: session, quiet: true)
+        }
+    }
+
+    /// Deletes the caller's comment: optimistic removal first, then
+    /// the DELETE, then reconciliation with the server's remaining
+    /// list for the target. Same failure shape as postComment.
+    func deleteComment(_ comment: MatchComment, targetKey: String, session: SessionStore) async {
+        guard let token = session.token else {
+            session.signOut()
+            return
+        }
+        guard !pendingComments.contains(targetKey) else { return }
+        pendingComments.insert(targetKey)
+        defer { pendingComments.remove(targetKey) }
+
+        if var updated = response {
+            var map = updated.match.comments ?? [:]
+            map[targetKey]?.removeAll { $0.id == comment.id }
+            updated.match.comments = map
+            response = updated
+        }
+
+        do {
+            let result = try await api.deleteComment(matchId: matchId, commentId: comment.id, token: token)
+            if var updated = response {
+                var map = updated.match.comments ?? [:]
+                map[targetKey] = result.comments
+                updated.match.comments = map
                 response = updated
             }
         } catch let error as APIError where error.isUnauthorized {

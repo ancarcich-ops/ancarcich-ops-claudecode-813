@@ -1016,9 +1016,11 @@ struct MatchDetailView: View {
         let showsReactions = DisplayPrefsStore.shared.showReactions
         let hasHighlights = !detail.highlights.isEmpty
 
-        // With reactions hidden and no highlights there's nothing left
-        // to render — no empty card.
-        if hasHighlights || showsReactions {
+        // With reactions hidden, no highlights, and comments not yet
+        // shipped by the server there's nothing left to render — no
+        // empty card. Comments render independently of the reactions
+        // preference: hiding reactions never hides discussion.
+        if hasHighlights || showsReactions || detail.commentsEnabled {
             VStack(alignment: .leading, spacing: 12) {
                 if hasHighlights {
                     highlightsHeader(count: detail.highlights.count)
@@ -1041,6 +1043,22 @@ struct MatchDetailView: View {
                                             targetKey: highlight.reactionKey,
                                             emoji: emoji
                                         )
+                                    },
+                                    comments: detail.comments(for: highlight.reactionKey),
+                                    showsComments: detail.commentsEnabled,
+                                    onPostComment: { text in
+                                        Task { await viewModel.postComment(
+                                            text: text,
+                                            targetKey: highlight.reactionKey,
+                                            session: session
+                                        ) }
+                                    },
+                                    onDeleteComment: { comment in
+                                        Task { await viewModel.deleteComment(
+                                            comment,
+                                            targetKey: highlight.reactionKey,
+                                            session: session
+                                        ) }
                                     }
                                 ) { emoji in
                                     Task { await viewModel.toggleReaction(
@@ -1077,6 +1095,34 @@ struct MatchDetailView: View {
                             session: session
                         ) }
                     }
+                }
+
+                // Round comments sit directly under the round
+                // reactions (docs/comments-spec.md) — independent of
+                // the reactions display preference above.
+                if detail.commentsEnabled {
+                    if showsReactions {
+                        Rectangle()
+                            .fill(Color.sticksHairline)
+                            .frame(height: 1)
+                    }
+                    CommentSection(
+                        comments: detail.comments(for: ReactionTarget.roundKey),
+                        onPost: { text in
+                            Task { await viewModel.postComment(
+                                text: text,
+                                targetKey: ReactionTarget.roundKey,
+                                session: session
+                            ) }
+                        },
+                        onDelete: { comment in
+                            Task { await viewModel.deleteComment(
+                                comment,
+                                targetKey: ReactionTarget.roundKey,
+                                session: session
+                            ) }
+                        }
+                    )
                 }
             }
             .padding(14)

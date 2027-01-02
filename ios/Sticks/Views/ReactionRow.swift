@@ -134,6 +134,13 @@ struct HighlightRow: View {
     var showsReactions: Bool = true
     /// Who-reacted passthrough — the sheet opens on this hole's target.
     var onWhoReacted: ((String) -> Void)? = nil
+    /// This hole's comments (docs/comments-spec.md), oldest first —
+    /// rendered under the reaction row when comments are enabled.
+    var comments: [MatchComment] = []
+    /// The server comments rollout switch (MatchDetail.commentsEnabled).
+    var showsComments: Bool = false
+    var onPostComment: ((String) -> Void)? = nil
+    var onDeleteComment: ((MatchComment) -> Void)? = nil
     let onToggle: (String) -> Void
 
     var body: some View {
@@ -168,6 +175,14 @@ struct HighlightRow: View {
                     tallies: tallies,
                     onWhoReacted: onWhoReacted,
                     onToggle: onToggle
+                )
+            }
+
+            if showsComments {
+                CommentSection(
+                    comments: comments,
+                    onPost: onPostComment,
+                    onDelete: onDeleteComment
                 )
             }
         }

@@ -656,6 +656,37 @@ nonisolated struct APIClient {
         return try await perform(request)
     }
 
+    /// POST /matches/:id/comments — adds the caller's comment to the
+    /// round (no target fields) or a scored hole (matchPlayerId + hole
+    /// TOGETHER, like reactions). The response carries the target's
+    /// FULL post-write list, oldest first, so callers reconcile.
+    /// Backed by docs/comments-spec.md.
+    func postComment(
+        matchId: String,
+        text: String,
+        matchPlayerId: String? = nil,
+        hole: Int? = nil,
+        token: String
+    ) async throws -> CommentListResponse {
+        var request = makeRequest(path: "matches/\(matchId)/comments", method: "POST", token: token)
+        request.httpBody = try encoder.encode(
+            CommentRequest(text: text, matchPlayerId: matchPlayerId, hole: hole)
+        )
+        return try await perform(request)
+    }
+
+    /// DELETE /matches/:id/comments/:commentId — removes the caller's
+    /// own comment (the round's creator may delete any). The response
+    /// carries the target's remaining list, oldest first.
+    func deleteComment(
+        matchId: String,
+        commentId: String,
+        token: String
+    ) async throws -> CommentListResponse {
+        let request = makeRequest(path: "matches/\(matchId)/comments/\(commentId)", method: "DELETE", token: token)
+        return try await perform(request)
+    }
+
     /// POST /matches/:id/complete — marks the round finished. No body;
     /// idempotent, so re-posting on an already-completed match is safe.
     func postComplete(matchId: String, token: String) async throws {
