@@ -846,22 +846,11 @@ struct OnCourseGPSView: View {
     /// lock screen and watch keep live yardages) and the Apple Watch
     /// Health golf workout. Both are the features behind the `location`
     /// background mode and the HealthKit entitlement, so they're stated
-    /// in plain language rather than left implicit.
+    /// in plain language rather than left implicit. One quiet sentence —
+    /// the earlier button-like status pills repeated the same words and
+    /// looked tappable when they did nothing.
     private var roundServicesRow: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 6) {
-                servicePill(
-                    icon: "location.fill",
-                    text: "GPS LIVE IN BACKGROUND",
-                    isActive: true
-                )
-                servicePill(
-                    icon: "heart.fill",
-                    text: watchWorkoutActive ? "HEALTH: GOLF WORKOUT" : "NO WATCH PAIRED",
-                    isActive: watchWorkoutActive
-                )
-            }
-
             Text(watchWorkoutActive
                 ? "Distances keep updating with your phone pocketed, and your Apple Watch is recording this round to Health as a golf workout. Both stop when you finish."
                 : "Distances keep updating with your phone pocketed. This stops when you finish the round.")
@@ -898,25 +887,6 @@ struct OnCourseGPSView: View {
             try? await Task.sleep(for: .seconds(remaining))
         }
         withAnimation(.easeOut(duration: 0.3)) { servicesDisclosureVisible = false }
-    }
-
-    private func servicePill(icon: String, text: String, isActive: Bool) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 9, weight: .bold))
-            Text(text)
-                .font(SticksFont.label(9, weight: .bold))
-                .kerning(1)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .foregroundStyle(isActive ? .white.opacity(0.9) : .white.opacity(0.45))
-        .padding(.horizontal, 9)
-        .frame(height: 24)
-        .frame(maxWidth: .infinity)
-        .background(.white.opacity(isActive ? 0.14 : 0.07))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(.white.opacity(isActive ? 0.22 : 0.1), lineWidth: 1))
     }
 
     /// FINISH ROUND appears only for seated players (never spectators) and
