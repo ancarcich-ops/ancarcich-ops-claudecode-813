@@ -105,6 +105,10 @@ final class WatchSessionService: NSObject, WCSessionDelegate {
         }
     }
 
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        Task { @MainActor in WatchAppLaunchService.shared.refreshAvailability() }
+    }
+
     /// Watch → phone commands. Delegate callbacks arrive on a BACKGROUND
     /// queue — primitives are extracted here, then the command is applied
     /// on the main actor through RoundSessionService / the view model.

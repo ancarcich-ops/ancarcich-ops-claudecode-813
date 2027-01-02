@@ -908,6 +908,7 @@ struct MatchDetailView: View {
         if detail.status != .completed {
             gpsButton(detail)
                 .tutorialAnchor(TutorialAnchor.matchGPS, scrollable: true)
+            WatchStartControl(detail: detail, viewModel: viewModel, session: session)
         }
         // Slice 65: the Hero renders on any non-upcoming round, seated
         // or not — a spectator's nil seat shows em-dashes for the personal

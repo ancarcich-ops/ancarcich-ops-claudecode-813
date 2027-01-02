@@ -15,8 +15,10 @@
 
 import Foundation
 import HealthKit
+import Observation
 import WatchConnectivity
 
+@Observable
 final class WatchAppLaunchService {
     static let shared = WatchAppLaunchService()
 
@@ -28,17 +30,30 @@ final class WatchAppLaunchService {
 
     private init() {}
 
+    /// A paired watch with SticksWatch installed, as far as the
+    /// activated session knows.
+    private(set) var isWatchAvailable = false
+
+    /// Re-reads the session — called on activation and whenever the
+    /// pairing or installed state changes, so the button follows along.
+    func refreshAvailability() {
+        guard HKHealthStore.isHealthDataAvailable(), WCSession.isSupported() else { return }
+        let session = WCSession.default
+        isWatchAvailable = session.activationState == .activated
+            && session.isPaired
+            && session.isWatchAppInstalled
+    }
+
     /// Fires `startWatchApp` if a paired watch with SticksWatch installed
     /// is available. Safe to call often — debounced and idempotent (an
     /// already-running watch app is simply brought forward).
-    func launchCompanionAppIfPossible() {
-        guard HKHealthStore.isHealthDataAvailable(), WCSession.isSupported() else { return }
-        let session = WCSession.default
-        guard session.activationState == .activated,
-              session.isPaired,
-              session.isWatchAppInstalled else { return }
+    /// `userInitiated` (the Start on Apple Watch button) skips the
+    /// debounce — a tap must never be silently swallowed.
+    func launchCompanionAppIfPossible(userInitiated: Bool = false) {
+        refreshAvailability()
+        guard isWatchAvailable else { return }
 
-        if let lastAttempt, Date().timeIntervalSince(lastAttempt) < Self.debounce { return }
+        if !userInitiated, let lastAttempt, Date().timeIntervalSince(lastAttempt) < Self.debounce { return }
         lastAttempt = Date()
 
         let configuration = HKWorkoutConfiguration()
