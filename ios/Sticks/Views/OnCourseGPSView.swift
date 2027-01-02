@@ -774,12 +774,14 @@ struct OnCourseGPSView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.8))
 
-            Text(aimText(originName: anchor.originName, toAim: toAim, aimToGreen: aimToGreen))
-                .font(SticksFont.label(12, weight: .semibold))
-                .kerning(0.8)
-                .foregroundStyle(.white)
+            aimLeg("\(anchor.originName) TO AIM", yards: toAim)
 
-            Spacer()
+            if let aimToGreen {
+                Rectangle()
+                    .fill(.white.opacity(0.18))
+                    .frame(width: 1, height: 30)
+                aimLeg("AIM TO GREEN", yards: aimToGreen)
+            }
 
             Button {
                 self.aim = nil
@@ -795,11 +797,22 @@ struct OnCourseGPSView: View {
         .clipShape(.rect(cornerRadius: 11))
     }
 
-    private func aimText(originName: String, toAim: Int, aimToGreen: Int?) -> String {
-        if let aimToGreen {
-            return "\(originName) → AIM \(toAim)  ·  AIM → PIN \(aimToGreen)"
+    /// One leg of the aim line: a small label over its yardage.
+    private func aimLeg(_ title: String, yards: Int) -> some View {
+        VStack(spacing: 1) {
+            Text(title)
+                .font(SticksFont.label(9, weight: .semibold))
+                .kerning(1.2)
+                .foregroundStyle(.white.opacity(0.55))
+            Text("\(yards)")
+                .font(SticksFont.display(24))
+                .monospacedDigit()
+                .foregroundStyle(.white)
         }
-        return "\(originName) → AIM \(toAim)"
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     private func statusRow(detail: MatchDetail, anchor: DistanceAnchor?) -> some View {
