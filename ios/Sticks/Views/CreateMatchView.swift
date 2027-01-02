@@ -1707,7 +1707,7 @@ struct CreateMatchView: View {
             }
 
             VStack(spacing: 0) {
-                ForEach(Array(CreateMatchViewModel.sideGameOptions.enumerated()), id: \.element.kind) { position, option in
+                ForEach(Array(viewModel.availableSideGames.enumerated()), id: \.element.kind) { position, option in
                     if position > 0 {
                         Rectangle()
                             .fill(Color.sticksHairline.opacity(0.6))

@@ -545,8 +545,29 @@ final class MatchDetailViewModel {
         } catch let error as APIError where error.isUnauthorized {
             session.signOut()
             throw error
+        } catch {
+            // A refusal means our picture is stale — refetch it.
+            await load(session: session, quiet: true)
+            throw error
         }
-        Task { await load(session: session, quiet: true) }
+        await load(session: session, quiet: true)
+    }
+
+    func undoHammer(hole: Int, session: SessionStore) async throws {
+        guard let token = session.token else {
+            session.signOut()
+            throw APIError(message: "You've been signed out.", statusCode: 401)
+        }
+        do {
+            try await api.undoHammer(matchId: matchId, hole: hole, token: token)
+        } catch let error as APIError where error.isUnauthorized {
+            session.signOut()
+            throw error
+        } catch {
+            await load(session: session, quiet: true)
+            throw error
+        }
+        await load(session: session, quiet: true)
     }
 
     /// The three mutually-exclusive Wolf picks per hole.
@@ -779,7 +800,7 @@ final class MatchDetailViewModel {
     /// restore the truth; a 401 signs out.
     func postComment(text: String, targetKey: String, session: SessionStore) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 500 else { return }
+        guard !trimmed.isEmpty, trimmed.unicodeScalars.count <= 500 else { return }
         guard let token = session.token else {
             session.signOut()
             return

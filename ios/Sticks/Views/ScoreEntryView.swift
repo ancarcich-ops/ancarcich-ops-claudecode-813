@@ -44,8 +44,7 @@ struct ScoreEntryView: View {
     @State private var hammerEnabled = false
     @State private var hammerStake: Double?
     /// This hole's hammer as recorded on this device (the server
-    /// does not send throws back — see HammerStore).
-    @State private var hammer = HammerHoleState()
+    @State private var confirmsHammerUndo = false
     @State private var hammerThrowerId: String?
     @State private var hammerResponse: String?
     @State private var hammerError: String?
@@ -664,8 +663,6 @@ struct ScoreEntryView: View {
 
     // MARK: - Hammer
 
-    private var resolvedMatchId: String { viewModel.detail?.id ?? "" }
-
     /// The hammer control belongs on the hole being scored, for
     /// whoever keeps the card. Shared team cards score a side, not
     /// a player, so the thrower picker doesn't apply there; while
@@ -679,9 +676,35 @@ struct ScoreEntryView: View {
     private var detentHeight: CGFloat {
         var height: CGFloat = canLogHoleDetail ? 614 : (shouldOfferHoleDetail ? 672 : 544)
         if canShowHammer {
-            height += hammer.settled ? 96 : (hammerThrowerId == nil ? 158 : 222)
+            height += hammer.settled || hammer.pending ? 96 : (hammerThrowerId == nil ? 158 : 222)
+            if !hammerHoleThrows.isEmpty { height += 34 }
+            if hammerIsTwoPlayerOnly { height += 34 }
         }
         return height
+    }
+
+    /// Served state for this hole; untouched holes are worth one
+    /// unit and anybody may throw.
+    private var hammer: HammerHole {
+        viewModel.response?.hammerHoles.first { $0.hole == hole } ?? HammerHole(hole: hole)
+    }
+
+    private var hammerHoleThrows: [HammerThrow] {
+        (viewModel.response?.hammerThrows ?? [])
+            .filter { $0.hole == hole }
+            .sorted { $0.seq < $1.seq }
+    }
+
+    /// With no teams the server only scores the first two seats'
+    /// throws: it accepts anyone else's but the worth never moves.
+    private var hammerIsTwoPlayerOnly: Bool {
+        let players = viewModel.seatOrderedPlayers
+        return players.count > 2 && players.allSatisfy { $0.team == nil }
+    }
+
+    private var hammerPlayers: [MatchDetailPlayer] {
+        let players = viewModel.seatOrderedPlayers
+        return hammerIsTwoPlayerOnly ? Array(players.prefix(2)) : players
     }
 
     private var hammerSelectedThrower: MatchDetailPlayer? {
@@ -717,7 +740,7 @@ struct ScoreEntryView: View {
                     .kerning(1)
                     .foregroundStyle(Color.sticksInk)
                 Spacer(minLength: 8)
-                Text("WORTH \(hammerWorthText(hammer.multiplier).uppercased())")
+                Text("WORTH \(hammerWorthText(hammer.worth).uppercased())")
                     .font(SticksFont.mono(11, weight: .semibold))
                     .foregroundStyle(Color.sticksGold)
             }
@@ -733,6 +756,10 @@ struct ScoreEntryView: View {
                         .foregroundStyle(Color.sticksMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            } else if hammer.pending {
+                Text("A throw is waiting for an answer.")
+                    .font(SticksFont.sans(13))
+                    .foregroundStyle(Color.sticksMuted)
             } else if let thrower = hammerSelectedThrower, let response = hammerResponse {
                 hammerConfirmation(thrower: thrower, response: response)
             } else if let thrower = hammerSelectedThrower {
@@ -744,7 +771,7 @@ struct ScoreEntryView: View {
                     .foregroundStyle(Color.sticksMuted)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(viewModel.seatOrderedPlayers) { player in
+                        ForEach(hammerPlayers) { player in
                             hammerThrowerChip(player)
                         }
                     }
@@ -753,6 +780,36 @@ struct ScoreEntryView: View {
                     Text("\(hammerFirstName(lastThrower)) threw last — the next throw has to come from someone else.")
                         .font(SticksFont.sans(12))
                         .foregroundStyle(Color.sticksMuted)
+                }
+            }
+
+            if hammerIsTwoPlayerOnly, hammerPlayers.count == 2, !hammer.settled {
+                Text("This round has no teams, so Hammer is between \(hammerFirstName(hammerPlayers[0])) and \(hammerFirstName(hammerPlayers[1])).")
+                    .font(SticksFont.sans(12))
+                    .foregroundStyle(Color.sticksMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !hammerHoleThrows.isEmpty, hammerThrowerId == nil {
+                Button {
+                    confirmsHammerUndo = true
+                } label: {
+                    Label("Undo last throw", systemImage: "arrow.uturn.backward")
+                        .font(SticksFont.sans(13, weight: .semibold))
+                        .foregroundStyle(Color.sticksInk)
+                        .frame(minHeight: 32)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(hammerPosting)
+                .confirmationDialog(
+                    "Undo the last hammer on hole \(hole)?",
+                    isPresented: $confirmsHammerUndo,
+                    titleVisibility: .visible
+                ) {
+                    Button("Undo throw", role: .destructive) { undoHammer() }
+                } message: {
+                    Text(hammerLastThrowText)
                 }
             }
 
@@ -775,20 +832,32 @@ struct ScoreEntryView: View {
     }
 
     private var hammerSettledText: String {
-        if let settledThrowerId = hammer.settledThrowerId,
-           let thrower = viewModel.seatOrderedPlayers.first(where: { $0.id == settledThrowerId }) {
-            return "\(hammerFirstName(thrower)) threw and it was declined — the hole is settled at \(hammerWorthText(hammer.multiplier)). Nothing can change the price now."
+        if let last = hammerHoleThrows.last, last.response == "DECLINED",
+           let thrower = viewModel.seatOrderedPlayers.first(where: { $0.id == last.matchPlayerId }) {
+            return "\(hammerFirstName(thrower)) threw and it was declined — the hole is settled at \(hammerWorthText(hammer.worth))."
         }
-        return "A decline settled this hole at \(hammerWorthText(hammer.multiplier)). Nothing can change the price now."
+        return "A decline settled this hole at \(hammerWorthText(hammer.worth))."
     }
 
+    /// Who made the most recent throw, when the server says a side
+    /// is barred from throwing next.
     private var hammerLastThrower: MatchDetailPlayer? {
-        guard let lastThrowerId = hammer.lastThrowerId else { return nil }
-        return viewModel.seatOrderedPlayers.first { $0.id == lastThrowerId }
+        guard hammer.lastThrower != nil, let last = hammerHoleThrows.last else { return nil }
+        return viewModel.seatOrderedPlayers.first { $0.id == last.matchPlayerId }
+    }
+
+    private var hammerLastThrowText: String {
+        guard let last = hammerHoleThrows.last,
+              let thrower = viewModel.seatOrderedPlayers.first(where: { $0.id == last.matchPlayerId })
+        else { return "The last throw will be removed." }
+        let answer = last.response == "DECLINED" ? "declined" : (last.response == "ACCEPTED" ? "accepted" : "not answered")
+        return "\(hammerFirstName(thrower)) threw, \(answer). It will be removed."
     }
 
     private func hammerThrowerChip(_ player: MatchDetailPlayer) -> some View {
-        let threwLast = player.id == hammer.lastThrowerId
+        let threwLast = hammerLastThrower.map {
+            $0.id == player.id || ($0.team != nil && $0.team == player.team)
+        } ?? false
         return Button {
             guard !hammerPosting else { return }
             hammerThrowerId = player.id
@@ -860,7 +929,7 @@ struct ScoreEntryView: View {
                 .disabled(hammerPosting)
             }
 
-            Text("Declining ends the hole at \(hammerWorthText(hammer.multiplier)) — the price before this throw. Accepting doubles it to \(hammerWorthText(hammer.multiplier * 2)).")
+            Text("Declining ends the hole at \(hammerWorthText(hammer.worth)) — the price before this throw. Accepting doubles it to \(hammerWorthText(hammer.worth * 2)).")
                 .font(SticksFont.sans(12))
                 .foregroundStyle(Color.sticksMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -876,8 +945,8 @@ struct ScoreEntryView: View {
                 .foregroundStyle(Color.sticksInk)
                 .fixedSize(horizontal: false, vertical: true)
             Text(accepted
-                ? "The hole will be worth \(hammerWorthText(hammer.multiplier * 2))."
-                : "The hole ends at \(hammerWorthText(hammer.multiplier)) — nothing can change it after this.")
+                ? "The hole will be worth \(hammerWorthText(hammer.worth * 2))."
+                : "The hole ends at \(hammerWorthText(hammer.worth)) — nothing can change it after this.")
                 .font(SticksFont.sans(12.5))
                 .foregroundStyle(Color.sticksMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -927,7 +996,7 @@ struct ScoreEntryView: View {
                 if stake > 0 { hammerEnabled = true }
             }
         }
-        if HammerStore.hasAny(matchId: resolvedMatchId) {
+        if viewModel.response?.hammerThrows.isEmpty == false {
             hammerEnabled = true
         }
         if !hammerEnabled,
@@ -939,56 +1008,46 @@ struct ScoreEntryView: View {
                 hammerStake = stake
             }
         }
-        hammer = HammerStore.state(matchId: resolvedMatchId, hole: hole)
     }
 
-    /// Posts the confirmed throw with its answer. On a refusal the
-    /// server's message shows as-is and the local state reconciles
-    /// with what the refusal means (twice = that side threw last;
-    /// settled = a decline already ended the hole).
+    /// Posts the confirmed throw with its answer. The view model
+    /// refetches before returning, so the card shows the server's
+    /// state; a refusal's message shows as-is.
     private func recordHammer() {
         guard !hammerPosting, let throwerId = hammerThrowerId, let response = hammerResponse else { return }
+        runHammer {
+            try await viewModel.recordHammer(hole: hole, throwerId: throwerId, response: response, session: session)
+        }
+    }
+
+    private func undoHammer() {
+        guard !hammerPosting else { return }
+        runHammer {
+            try await viewModel.undoHammer(hole: hole, session: session)
+        }
+    }
+
+    private func runHammer(_ action: @escaping () async throws -> Void) {
         hammerPosting = true
         hammerError = nil
-        let matchId = resolvedMatchId
         Task {
             defer { hammerPosting = false }
             do {
-                try await viewModel.recordHammer(
-                    hole: hole,
-                    throwerId: throwerId,
-                    response: response,
-                    session: session
-                )
-                hammer = HammerStore.record(
-                    matchId: matchId,
-                    hole: hole,
-                    throwerId: throwerId,
-                    accepted: response == "ACCEPTED"
-                )
+                try await action()
                 hammerThrowerId = nil
                 hammerResponse = nil
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             } catch let error as APIError {
                 hammerError = error.message
-                switch error.reason {
-                case "TWICE_IN_A_ROW":
-                    hammer = HammerStore.noteTwice(matchId: matchId, hole: hole, attemptedThrowerId: throwerId)
+                if error.statusCode == 409 {
                     hammerThrowerId = nil
                     hammerResponse = nil
-                case "HOLE_SETTLED":
-                    hammer = HammerStore.noteSettled(matchId: matchId, hole: hole)
-                    hammerThrowerId = nil
-                    hammerResponse = nil
-                default:
-                    break
                 }
             } catch {
                 hammerError = "Can't reach Sticks. Check your connection and try again."
             }
         }
     }
-
 
     /// True when another player (not the current one) still has no score
     /// on this hole after the pending save.

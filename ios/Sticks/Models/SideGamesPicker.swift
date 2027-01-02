@@ -38,11 +38,13 @@ nonisolated struct SideGameOption: Decodable, Identifiable, Hashable {
     /// False when a game needs more than a flat form (Match's per-player
     /// strokes, Team vs team's rules) — show "set this up on the web".
     let settingsComplete: Bool
+    /// Exact player count, or nil for any.
+    let requiresPlayers: Int?
 
     var id: String { kind }
 
     private enum CodingKeys: String, CodingKey {
-        case kind, label, blurb, on, eligible, ineligibleReason, locked, config, settings, settingsComplete
+        case kind, label, blurb, on, eligible, ineligibleReason, locked, config, settings, settingsComplete, requiresPlayers
     }
 
     init(from decoder: Decoder) throws {
@@ -57,6 +59,7 @@ nonisolated struct SideGameOption: Decodable, Identifiable, Hashable {
         config = try? container.decodeIfPresent([String: SideGameConfigValue].self, forKey: .config)
         settings = (try? container.decodeIfPresent([SideGameSetting].self, forKey: .settings)) ?? []
         settingsComplete = (try? container.decode(Bool.self, forKey: .settingsComplete)) ?? true
+        requiresPlayers = try? container.decodeIfPresent(Int.self, forKey: .requiresPlayers)
     }
 }
 

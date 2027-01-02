@@ -22,9 +22,13 @@ nonisolated struct SideGameSchema: Decodable, Hashable {
     /// Stated, not applied — the create step turns them into blockers.
     let requires18: Bool?
     let requires4Players: Bool?
+    /// Exact player count, or nil for any.
+    let requiresPlayers: Int?
+    let label: String?
+    let blurb: String?
 
     private enum CodingKeys: String, CodingKey {
-        case kind, settings, settingsComplete, requires18, requires4Players
+        case kind, settings, settingsComplete, requires18, requires4Players, requiresPlayers, label, blurb
     }
 
     init(from decoder: Decoder) throws {
@@ -34,5 +38,8 @@ nonisolated struct SideGameSchema: Decodable, Hashable {
         settingsComplete = (try? container.decode(Bool.self, forKey: .settingsComplete)) ?? true
         requires18 = try? container.decodeIfPresent(Bool.self, forKey: .requires18)
         requires4Players = try? container.decodeIfPresent(Bool.self, forKey: .requires4Players)
+        requiresPlayers = try? container.decodeIfPresent(Int.self, forKey: .requiresPlayers)
+        label = try? container.decodeIfPresent(String.self, forKey: .label)
+        blurb = try? container.decodeIfPresent(String.self, forKey: .blurb)
     }
 }

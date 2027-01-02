@@ -71,7 +71,7 @@ struct CommentSection: View {
     }
 
     private var composerOnPostEnabled: Bool {
-        !trimmed.isEmpty && trimmed.count <= Self.maxLength
+        !trimmed.isEmpty && trimmed.unicodeScalars.count <= Self.maxLength
     }
 
     private func composer(onPost: @escaping (String) -> Void) -> some View {

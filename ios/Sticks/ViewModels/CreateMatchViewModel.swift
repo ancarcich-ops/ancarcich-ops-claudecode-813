@@ -781,7 +781,7 @@ final class CreateMatchViewModel {
         // copy only — the form never guesses WHICH games were meant.
         if let kinds = template.sideGames?.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }),
            !kinds.isEmpty {
-            let known = Set(CreateMatchViewModel.sideGameOptions.map(\.kind))
+            let known = Set(availableSideGames.map(\.kind))
             let wanted = Set(kinds).intersection(known)
             if !wanted.isEmpty {
                 sideGames = wanted
@@ -1071,6 +1071,16 @@ final class CreateMatchViewModel {
 
     static let teamVsTeam = "TEAM_VS_TEAM"
 
+    /// The server's game list, so a new game appears without a
+    /// build; the bundled list covers a fetch that never landed.
+    var availableSideGames: [SideGameOption] {
+        let served = roundOptions.sideGameSchemas.compactMap { schema -> SideGameOption? in
+            guard let label = schema.label else { return nil }
+            return SideGameOption(kind: schema.kind, label: label, blurb: schema.blurb ?? "")
+        }
+        return served.isEmpty ? Self.sideGameOptions : served
+    }
+
     /// Why this round can't play `kind`, or nil when it can. Shown on a
     /// disabled row rather than hiding the game, so people still learn
     /// it exists — one pattern for every constrained game.
@@ -1080,6 +1090,11 @@ final class CreateMatchViewModel {
     func blocker(for kind: String) -> String? {
         if let schema = sideGameSchema(for: kind), schema.requires18 != nil || schema.requires4Players != nil {
             if schema.requires18 == true, holes != 18 { return "18 holes only" }
+            // Nines is three-handed; the server does not send its
+            // count yet, so it is bundled until requiresPlayers lands.
+            if let count = schema.requiresPlayers ?? (kind == "NINES" ? 3 : nil), seats.count != count {
+                return "Needs exactly \(count) players"
+            }
             if schema.requires4Players == true, seats.count != 4 { return "Needs 4 players" }
             if kind == Self.teamVsTeam, seats.count < 2 { return "Needs 2 players" }
             return nil

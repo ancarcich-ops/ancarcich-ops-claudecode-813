@@ -94,7 +94,8 @@ nonisolated private struct ServerErrorBody: Codable {
 nonisolated struct HammerRequest: Encodable {
     let action: String
     let hole: Int
-    let matchPlayerId: String
+    /// Nil for UNDO, which takes only the hole.
+    let matchPlayerId: String?
     let response: String?
 }
 
@@ -764,6 +765,16 @@ nonisolated struct APIClient {
         var request = makeRequest(path: "matches/\(matchId)/hammer", method: "POST", token: token)
         request.httpBody = try encoder.encode(
             HammerRequest(action: "THROW", hole: hole, matchPlayerId: matchPlayerId, response: response)
+        )
+        let _: HammerResponse = try await perform(request)
+    }
+
+    /// POST /matches/:id/hammer {action: "UNDO"} — removes the last
+    /// throw on the hole, settled or not. 409 NOTHING_TO_UNDO.
+    func undoHammer(matchId: String, hole: Int, token: String) async throws {
+        var request = makeRequest(path: "matches/\(matchId)/hammer", method: "POST", token: token)
+        request.httpBody = try encoder.encode(
+            HammerRequest(action: "UNDO", hole: hole, matchPlayerId: nil, response: nil)
         )
         let _: HammerResponse = try await perform(request)
     }

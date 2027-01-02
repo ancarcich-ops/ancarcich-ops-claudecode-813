@@ -565,8 +565,12 @@ nonisolated struct MatchDetailResponse: Decodable {
     /// game — nil on older servers or when the round has none. Decoded
     /// leniently so malformed data never breaks the screen.
     let sideGameSeries: SideGameSeries?
+    /// Hammer throws and per-hole state — empty when none.
+    let hammerThrows: [HammerThrow]
+    let hammerHoles: [HammerHole]
 
     private enum CodingKeys: String, CodingKey {
+        case hammerThrows, hammerHoles
         case match, holeGeo, hazards, wind, odds, sideGames, sideGameEvents, sideGameConfigs
         case sideGameSeries
     }
@@ -593,5 +597,7 @@ nonisolated struct MatchDetailResponse: Decodable {
         sideGameEvents = (try? container.decode([SideGameEvent].self, forKey: .sideGameEvents)) ?? []
         sideGameConfigs = (try? container.decode([String: String].self, forKey: .sideGameConfigs)) ?? [:]
         sideGameSeries = try? container.decode(SideGameSeries.self, forKey: .sideGameSeries)
+        hammerThrows = (try? container.decode([HammerThrow].self, forKey: .hammerThrows)) ?? []
+        hammerHoles = (try? container.decode([HammerHole].self, forKey: .hammerHoles)) ?? []
     }
 }
