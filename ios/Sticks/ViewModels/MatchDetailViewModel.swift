@@ -521,6 +521,30 @@ final class MatchDetailViewModel {
         Task { await load(session: session, quiet: true) }
     }
 
+    /// POSTs one hammer throw with its answer, then quiet-refetches
+    /// so the Hammer leaderboard recomputes. Refusals (409
+    /// TWICE_IN_A_ROW / HOLE_SETTLED) throw APIError with the reason
+    /// carrying the problem code and the message shown verbatim.
+    func recordHammer(hole: Int, throwerId: String, response: String, session: SessionStore) async throws {
+        guard let token = session.token else {
+            session.signOut()
+            throw APIError(message: "You've been signed out.", statusCode: 401)
+        }
+        do {
+            try await api.recordHammer(
+                matchId: matchId,
+                hole: hole,
+                matchPlayerId: throwerId,
+                response: response,
+                token: token
+            )
+        } catch let error as APIError where error.isUnauthorized {
+            session.signOut()
+            throw error
+        }
+        Task { await load(session: session, quiet: true) }
+    }
+
     /// The three mutually-exclusive Wolf picks per hole.
     private static let wolfPickKinds: Set<String> = ["PARTNER", "LONE_WOLF", "PRE_LONE_WOLF"]
 

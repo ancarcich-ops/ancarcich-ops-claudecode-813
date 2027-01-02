@@ -82,6 +82,25 @@ nonisolated struct MeResponse: Codable {
 nonisolated private struct ServerErrorBody: Codable {
     let error: String
     let reason: String?
+    /// Machine-readable refusal code ("TWICE_IN_A_ROW", "HOLE_SETTLED",
+    /// …) — surfaces through `APIError.reason` when no reason is sent.
+    let problem: String?
+}
+
+/// Body for POST /matches/:id/hammer — one call carries the throw
+/// and the answer together: the scorer records what the players
+/// settled out loud. `response` is always sent by the app (the
+/// two-step form exists server-side but the app does not use it).
+nonisolated struct HammerRequest: Encodable {
+    let action: String
+    let hole: Int
+    let matchPlayerId: String
+    let response: String?
+}
+
+nonisolated struct HammerResponse: Decodable {
+    let ok: Bool
+    let seq: Int?
 }
 
 /// Body for POST /matches/:id/score. `strokes: null` clears the hole, so
@@ -704,6 +723,18 @@ nonisolated struct APIClient {
             SideGameEventRequest(kind: kind, hole: hole, matchPlayerId: matchPlayerId)
         )
         let _: OkResponse = try await perform(request)
+    }
+
+    /// POST /matches/:id/hammer — records one hammer throw WITH its
+    /// answer ("ACCEPTED" / "DECLINED") for the hole being played.
+    /// 409 refusals carry a `problem` code and a plain `error` the
+    /// caller shows as-is (TWICE_IN_A_ROW, HOLE_SETTLED, …).
+    func recordHammer(matchId: String, hole: Int, matchPlayerId: String, response: String, token: String) async throws {
+        var request = makeRequest(path: "matches/\(matchId)/hammer", method: "POST", token: token)
+        request.httpBody = try encoder.encode(
+            HammerRequest(action: "THROW", hole: hole, matchPlayerId: matchPlayerId, response: response)
+        )
+        let _: HammerResponse = try await perform(request)
     }
 
     /// POST /matches/:id/side-game-config — saves a game's settings
@@ -1371,7 +1402,7 @@ nonisolated struct APIClient {
             throw APIError(
                 message: message,
                 statusCode: http.statusCode,
-                reason: body?.reason,
+                reason: body?.reason ?? body?.problem,
                 rawBody: http.statusCode >= 500 ? String(data: data.prefix(4000), encoding: .utf8) : nil
             )
         }
@@ -1396,7 +1427,7 @@ nonisolated struct APIClient {
             throw APIError(
                 message: message,
                 statusCode: http.statusCode,
-                reason: body?.reason,
+                reason: body?.reason ?? body?.problem,
                 rawBody: http.statusCode >= 500 ? String(data: data.prefix(4000), encoding: .utf8) : nil
             )
         }

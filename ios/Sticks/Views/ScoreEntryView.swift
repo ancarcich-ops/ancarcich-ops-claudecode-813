@@ -36,6 +36,21 @@ struct ScoreEntryView: View {
     /// round-trip is still in flight.
     @State private var offerHandled = false
 
+    // MARK: Hammer side game
+
+    /// Whether Hammer is on for this round. The match payload only
+    /// carries its leaderboard once a throw exists, so the picker
+    /// is also consulted on appear.
+    @State private var hammerEnabled = false
+    @State private var hammerStake: Double?
+    /// This hole's hammer as recorded on this device (the server
+    /// does not send throws back — see HammerStore).
+    @State private var hammer = HammerHoleState()
+    @State private var hammerThrowerId: String?
+    @State private var hammerResponse: String?
+    @State private var hammerError: String?
+    @State private var hammerPosting = false
+
     private var displayPrefs = DisplayPrefsStore.shared
 
     init(
@@ -262,6 +277,10 @@ struct ScoreEntryView: View {
                 holeDetailButton
             }
 
+            if canShowHammer {
+                hammerSection
+            }
+
             saveButton
 
             footer
@@ -271,7 +290,7 @@ struct ScoreEntryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .opacity(isSaving ? 0.65 : 1)
         .animation(.easeOut(duration: 0.15), value: isSaving)
-        .presentationDetents([.height(canLogHoleDetail ? 614 : (shouldOfferHoleDetail ? 672 : 544))])
+        .presentationDetents([.height(detentHeight)])
         .presentationBackground(Color.sticksBg)
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $showHoleDetail) {
@@ -287,6 +306,7 @@ struct ScoreEntryView: View {
             // Fresh tri-state on entry, so a never-asked player is
             // offered the sheet even if a stale cached value said off.
             await displayPrefs.refresh(session: session)
+            await loadHammer()
         }
         // The team card can resolve after the sheet opens (the format
         // lookup is async) — resync the pending score to that card.
@@ -642,7 +662,333 @@ struct ScoreEntryView: View {
         .disabled(isSaving)
     }
 
-    // MARK: - Save button
+    // MARK: - Hammer
+
+    private var resolvedMatchId: String { viewModel.detail?.id ?? "" }
+
+    /// The hammer control belongs on the hole being scored, for
+    /// whoever keeps the card. Shared team cards score a side, not
+    /// a player, so the thrower picker doesn't apply there; while
+    /// the one-time hole-detail offer is up, the hammer waits until
+    /// the offer is answered (the sheet's height is fixed).
+    private var canShowHammer: Bool {
+        hammerEnabled && !isSharedCard && !shouldOfferHoleDetail
+            && viewModel.seatOrderedPlayers.count >= 2
+    }
+
+    private var detentHeight: CGFloat {
+        var height: CGFloat = canLogHoleDetail ? 614 : (shouldOfferHoleDetail ? 672 : 544)
+        if canShowHammer {
+            height += hammer.settled ? 96 : (hammerThrowerId == nil ? 158 : 222)
+        }
+        return height
+    }
+
+    private var hammerSelectedThrower: MatchDetailPlayer? {
+        guard let hammerThrowerId else { return nil }
+        return viewModel.seatOrderedPlayers.first { $0.id == hammerThrowerId }
+    }
+
+    private func hammerFirstName(_ player: MatchDetailPlayer) -> String {
+        player.displayName.split(separator: " ").first.map(String.init) ?? player.displayName
+    }
+
+    private func hammerMoney(_ value: Double) -> String {
+        value == value.rounded() ? "\(Int(value))" : String(format: "%.2f", value)
+    }
+
+    private func hammerWorthText(_ multiplier: Int) -> String {
+        var text = "\(multiplier) \(multiplier == 1 ? "unit" : "units")"
+        if let hammerStake, hammerStake > 0 {
+            text += " · $\(hammerMoney(Double(multiplier) * hammerStake))"
+        }
+        return text
+    }
+
+    @ViewBuilder
+    private var hammerSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "hammer.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.sticksGold)
+                Text("HAMMER")
+                    .font(SticksFont.mono(12, weight: .semibold))
+                    .kerning(1)
+                    .foregroundStyle(Color.sticksInk)
+                Spacer(minLength: 8)
+                Text("WORTH \(hammerWorthText(hammer.multiplier).uppercased())")
+                    .font(SticksFont.mono(11, weight: .semibold))
+                    .foregroundStyle(Color.sticksGold)
+            }
+
+            if hammer.settled {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.sticksMuted)
+                        .padding(.top, 2)
+                    Text(hammerSettledText)
+                        .font(SticksFont.sans(13))
+                        .foregroundStyle(Color.sticksMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else if let thrower = hammerSelectedThrower, let response = hammerResponse {
+                hammerConfirmation(thrower: thrower, response: response)
+            } else if let thrower = hammerSelectedThrower {
+                hammerResponseStep(thrower: thrower)
+            } else {
+                Text("WHO THREW IT?")
+                    .font(SticksFont.mono(10))
+                    .kerning(0.8)
+                    .foregroundStyle(Color.sticksMuted)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(viewModel.seatOrderedPlayers) { player in
+                            hammerThrowerChip(player)
+                        }
+                    }
+                }
+                if let lastThrower = hammerLastThrower {
+                    Text("\(hammerFirstName(lastThrower)) threw last — the next throw has to come from someone else.")
+                        .font(SticksFont.sans(12))
+                        .foregroundStyle(Color.sticksMuted)
+                }
+            }
+
+            if let hammerError {
+                Text(hammerError)
+                    .font(SticksFont.sans(12.5))
+                    .foregroundStyle(Color.sticksError)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.sticksCard)
+        .clipShape(.rect(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.sticksHairline, lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+    }
+
+    private var hammerSettledText: String {
+        if let settledThrowerId = hammer.settledThrowerId,
+           let thrower = viewModel.seatOrderedPlayers.first(where: { $0.id == settledThrowerId }) {
+            return "\(hammerFirstName(thrower)) threw and it was declined — the hole is settled at \(hammerWorthText(hammer.multiplier)). Nothing can change the price now."
+        }
+        return "A decline settled this hole at \(hammerWorthText(hammer.multiplier)). Nothing can change the price now."
+    }
+
+    private var hammerLastThrower: MatchDetailPlayer? {
+        guard let lastThrowerId = hammer.lastThrowerId else { return nil }
+        return viewModel.seatOrderedPlayers.first { $0.id == lastThrowerId }
+    }
+
+    private func hammerThrowerChip(_ player: MatchDetailPlayer) -> some View {
+        let threwLast = player.id == hammer.lastThrowerId
+        return Button {
+            guard !hammerPosting else { return }
+            hammerThrowerId = player.id
+            hammerResponse = nil
+            hammerError = nil
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } label: {
+            Text(hammerFirstName(player))
+                .font(SticksFont.sans(14, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(Color.sticksInk)
+                .padding(.horizontal, 14)
+                .frame(height: 40)
+                .background(Color.sticksPanel2)
+                .clipShape(.capsule)
+                .overlay(Capsule().stroke(Color.sticksHairline, lineWidth: 1))
+        }
+        .buttonStyle(PressableButtonStyle())
+        .disabled(threwLast || hammerPosting)
+        .opacity(threwLast ? 0.4 : 1)
+        .accessibilityLabel(threwLast
+            ? "\(player.displayName), threw last"
+            : "\(player.displayName) threw the hammer")
+        .accessibilityHint(threwLast ? "This side threw last, so they can't throw again yet" : "")
+    }
+
+    @ViewBuilder
+    private func hammerResponseStep(thrower: MatchDetailPlayer) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(hammerFirstName(thrower)) threw the hammer. What did the other side say?")
+                .font(SticksFont.sans(14))
+                .foregroundStyle(Color.sticksInk)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Button {
+                    hammerResponse = "ACCEPTED"
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                } label: {
+                    Text("Accepted")
+                        .font(SticksFont.sans(15, weight: .bold))
+                        .foregroundStyle(Color.sticksCream)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .background(Color.sticksGreen)
+                        .clipShape(.rect(cornerRadius: 10))
+                }
+                .buttonStyle(PressableButtonStyle())
+                .disabled(hammerPosting)
+
+                Button {
+                    hammerResponse = "DECLINED"
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                } label: {
+                    Text("Declined")
+                        .font(SticksFont.sans(15, weight: .bold))
+                        .foregroundStyle(Color.sticksError)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .background(Color.sticksError.opacity(0.08))
+                        .clipShape(.rect(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(Color.sticksError.opacity(0.45), lineWidth: 1)
+                        )
+                }
+                .buttonStyle(PressableButtonStyle())
+                .disabled(hammerPosting)
+            }
+
+            Text("Declining ends the hole at \(hammerWorthText(hammer.multiplier)) — the price before this throw. Accepting doubles it to \(hammerWorthText(hammer.multiplier * 2)).")
+                .font(SticksFont.sans(12))
+                .foregroundStyle(Color.sticksMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private func hammerConfirmation(thrower: MatchDetailPlayer, response: String) -> some View {
+        let accepted = response == "ACCEPTED"
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Record this: \(hammerFirstName(thrower)) threw it, and the other side \(accepted ? "accepted" : "declined").")
+                .font(SticksFont.sans(14, weight: .semibold))
+                .foregroundStyle(Color.sticksInk)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(accepted
+                ? "The hole will be worth \(hammerWorthText(hammer.multiplier * 2))."
+                : "The hole ends at \(hammerWorthText(hammer.multiplier)) — nothing can change it after this.")
+                .font(SticksFont.sans(12.5))
+                .foregroundStyle(Color.sticksMuted)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Button {
+                    recordHammer()
+                } label: {
+                    Text(hammerPosting ? "Recording…" : "Record it")
+                        .font(SticksFont.sans(15, weight: .bold))
+                        .foregroundStyle(Color.sticksCream)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .background(Color.sticksGreen)
+                        .clipShape(.rect(cornerRadius: 10))
+                }
+                .buttonStyle(PressableButtonStyle())
+                .disabled(hammerPosting)
+
+                Button {
+                    hammerResponse = nil
+                    hammerError = nil
+                } label: {
+                    Text("Back")
+                        .font(SticksFont.sans(15, weight: .semibold))
+                        .foregroundStyle(Color.sticksMuted)
+                        .padding(.horizontal, 14)
+                        .frame(height: 46)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(hammerPosting)
+            }
+        }
+    }
+
+    /// Whether Hammer is on, from whatever the payload already told
+    /// us, else from the served picker (the payload's leaderboard
+    /// only exists after the first throw).
+    private func loadHammer() async {
+        if let response = viewModel.response {
+            if response.sideGames.contains(where: { $0.kind.uppercased() == "HAMMER" }) {
+                hammerEnabled = true
+            }
+            if let stake = HammerConfig.decode(from: response.sideGameConfigs["HAMMER"])?.stake {
+                hammerStake = stake
+                if stake > 0 { hammerEnabled = true }
+            }
+        }
+        if HammerStore.hasAny(matchId: resolvedMatchId) {
+            hammerEnabled = true
+        }
+        if !hammerEnabled,
+           let picker = try? await viewModel.sideGamesPicker(session: session),
+           let game = picker.games.first(where: { $0.kind.uppercased() == "HAMMER" }),
+           game.on {
+            hammerEnabled = true
+            if let stake = game.config?["stake"]?.numberValue {
+                hammerStake = stake
+            }
+        }
+        hammer = HammerStore.state(matchId: resolvedMatchId, hole: hole)
+    }
+
+    /// Posts the confirmed throw with its answer. On a refusal the
+    /// server's message shows as-is and the local state reconciles
+    /// with what the refusal means (twice = that side threw last;
+    /// settled = a decline already ended the hole).
+    private func recordHammer() {
+        guard !hammerPosting, let throwerId = hammerThrowerId, let response = hammerResponse else { return }
+        hammerPosting = true
+        hammerError = nil
+        let matchId = resolvedMatchId
+        Task {
+            defer { hammerPosting = false }
+            do {
+                try await viewModel.recordHammer(
+                    hole: hole,
+                    throwerId: throwerId,
+                    response: response,
+                    session: session
+                )
+                hammer = HammerStore.record(
+                    matchId: matchId,
+                    hole: hole,
+                    throwerId: throwerId,
+                    accepted: response == "ACCEPTED"
+                )
+                hammerThrowerId = nil
+                hammerResponse = nil
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            } catch let error as APIError {
+                hammerError = error.message
+                switch error.reason {
+                case "TWICE_IN_A_ROW":
+                    hammer = HammerStore.noteTwice(matchId: matchId, hole: hole, attemptedThrowerId: throwerId)
+                    hammerThrowerId = nil
+                    hammerResponse = nil
+                case "HOLE_SETTLED":
+                    hammer = HammerStore.noteSettled(matchId: matchId, hole: hole)
+                    hammerThrowerId = nil
+                    hammerResponse = nil
+                default:
+                    break
+                }
+            } catch {
+                hammerError = "Can't reach Sticks. Check your connection and try again."
+            }
+        }
+    }
+
 
     /// True when another player (not the current one) still has no score
     /// on this hole after the pending save.
