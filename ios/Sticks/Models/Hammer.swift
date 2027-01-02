@@ -19,11 +19,14 @@ nonisolated struct HammerThrow: Decodable, Hashable {
     let response: String?
 }
 
-/// The two sides, as matchPlayerIds. `fromConfig` false means
-/// nobody set sides and these are the first two seats.
+/// The two sides, as matchPlayerIds. `source` says where they came
+/// from: sides set for the hammer itself, the round's teams, or the
+/// first two seats when nothing was set. `fromConfig` is true for
+/// anything but the seats fallback.
 nonisolated struct HammerSides: Decodable, Hashable {
     let a: [String]
     let b: [String]
+    let source: String?
     let fromConfig: Bool
 }
 

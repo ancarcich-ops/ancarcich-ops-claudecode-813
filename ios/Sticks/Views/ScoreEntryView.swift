@@ -678,7 +678,7 @@ struct ScoreEntryView: View {
         if canShowHammer {
             height += hammer.settled || hammer.pending ? 96 : (hammerThrowerId == nil ? 158 : 222)
             if !hammerHoleThrows.isEmpty { height += 34 }
-            if hammerShowNoSidesNote { height += 34 }
+            if hammerShowSidesNote { height += 34 }
         }
         return height
     }
@@ -703,11 +703,34 @@ struct ScoreEntryView: View {
         return players.filter { ids.contains($0.id) }
     }
 
-    /// The served sides are the fallback pair, not a bet anybody set
-    /// up — worth saying when others are playing too.
+    /// The served sides fell back to the first two seats — worth
+    /// saying when others are playing too. Older servers without
+    /// `source` answer with `fromConfig` false instead.
     private var hammerShowNoSidesNote: Bool {
-        viewModel.response?.hammerSides?.fromConfig == false
-            && viewModel.seatOrderedPlayers.count > 2
+        guard let sides = viewModel.response?.hammerSides,
+              viewModel.seatOrderedPlayers.count > 2 else { return false }
+        return sides.source == "SEATS" || (sides.source == nil && !sides.fromConfig)
+    }
+
+    /// Round teams are the sides — name them instead of warning.
+    private var hammerShowTeamSidesNote: Bool {
+        viewModel.response?.hammerSides?.source == "ROUND_TEAMS"
+    }
+
+    private var hammerShowSidesNote: Bool {
+        hammerShowNoSidesNote || hammerShowTeamSidesNote
+    }
+
+    private func hammerSideLabel(_ ids: [String]) -> String {
+        let names = ids.compactMap { id in
+            viewModel.seatOrderedPlayers.first { $0.id == id }.map(hammerFirstName)
+        }
+        switch names.count {
+        case 0: return ""
+        case 1: return names[0]
+        case 2: return names.joined(separator: " & ")
+        default: return names.dropLast().joined(separator: ", ") + " & " + names[names.count - 1]
+        }
     }
 
     private var hammerSelectedThrower: MatchDetailPlayer? {
@@ -788,6 +811,13 @@ struct ScoreEntryView: View {
 
             if hammerShowNoSidesNote, hammerPlayers.count == 2, !hammer.settled {
                 Text("No sides are set on this round — Hammer is between \(hammerFirstName(hammerPlayers[0])) and \(hammerFirstName(hammerPlayers[1])).")
+                    .font(SticksFont.sans(12))
+                    .foregroundStyle(Color.sticksMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if hammerShowTeamSidesNote, let sides = viewModel.response?.hammerSides, !hammer.settled {
+                Text("Hammer is between the teams — \(hammerSideLabel(sides.a)) against \(hammerSideLabel(sides.b)).")
                     .font(SticksFont.sans(12))
                     .foregroundStyle(Color.sticksMuted)
                     .fixedSize(horizontal: false, vertical: true)
