@@ -3,8 +3,8 @@
 //  SticksWatch
 //
 //  Direction A — "Rangefinder". The purest read: no ring, no ornament.
-//  Hole switcher pill · hero center yardage · flanks · score pill ·
-//  OVERALL to-par at the base. Holes switch via the chevron pills or a
+//  Hole header beside the clock · hero center yardage between chevrons ·
+//  flanks · score pill and OVERALL. Holes switch via the chevrons or a
 //  horizontal swipe (the crown is left alone — too sensitive for hole
 //  jumps); switching is optimistic and reverts on failure. No course
 //  name or Health control here — the wearer is standing on the course,
@@ -57,16 +57,39 @@ struct RoundGlanceView: View {
         }
     }
 
+    /// The whole round read on one screen. The header sits in the clock's
+    /// row (watchOS reserves that strip either way), so nothing is pushed
+    /// off the bottom; scrolling is only a fallback for very large text.
     private func content(isStale: Bool) -> some View {
-        ScrollView {
-            VStack(spacing: 2) {
-                holeSwitcher
+        GeometryReader { proxy in
+            let headerHeight = max(proxy.safeAreaInsets.top, 30)
+            ViewThatFits(in: .vertical) {
+                readout(isStale: isStale, headerHeight: headerHeight)
+                ScrollView {
+                    readout(isStale: isStale, headerHeight: headerHeight)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea(edges: .vertical)
+        }
+        .animation(.easeInOut(duration: 0.3), value: isStale)
+        .animation(.easeInOut(duration: 0.2), value: pendingHoleIndex)
+        .simultaneousGesture(holeSwipeGesture)
+    }
 
+    private func readout(isStale: Bool, headerHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            holeHeader
+                .frame(height: headerHeight, alignment: .bottom)
+
+            Spacer(minLength: 2)
+
+            HStack(spacing: 0) {
+                chevron("chevron.left", delta: -1)
                 Group {
                     if pendingHoleIndex != nil {
                         ProgressView()
                             .tint(Color.sticksGreenBright)
-                            .frame(height: 66)
                     } else {
                         Text(centerText)
                             .font(.system(size: 62, weight: .semibold, design: .serif))
@@ -77,35 +100,36 @@ struct RoundGlanceView: View {
                             .opacity(heroOpacity(isStale: isStale))
                     }
                 }
-
-                if !isLuminanceReduced {
-                    statusLine(isStale: isStale)
-                }
-
-                HStack(spacing: 20) {
-                    flank(label: "FRONT", yards: snapshot.frontYds)
-                    flank(label: "BACK", yards: snapshot.backYds)
-                }
-                .padding(.top, 5)
-                .opacity(heroOpacity(isStale: isStale))
-
-                // Score and overall share one line so the whole round
-                // read fits the screen without scrolling. Spectators (no
-                // seat) get the overall alone; wrist-down drops the score
-                // button — chrome recedes in always-on.
-                HStack(spacing: 14) {
-                    if snapshot.isSeated && !isLuminanceReduced {
-                        scoreButton
-                    }
-                    overallScore
-                }
-                .padding(.top, 8)
+                .frame(maxWidth: .infinity)
+                .frame(height: 66)
+                chevron("chevron.right", delta: 1)
             }
-            .frame(maxWidth: .infinity)
-            .animation(.easeInOut(duration: 0.3), value: isStale)
-            .animation(.easeInOut(duration: 0.2), value: pendingHoleIndex)
+
+            if !isLuminanceReduced {
+                statusLine(isStale: isStale)
+            }
+
+            HStack(spacing: 24) {
+                flank(label: "FRONT", yards: snapshot.frontYds)
+                flank(label: "BACK", yards: snapshot.backYds)
+            }
+            .padding(.top, 4)
+            .opacity(heroOpacity(isStale: isStale))
+
+            Spacer(minLength: 4)
+
+            // Score and overall share one line. Spectators (no seat) get
+            // the overall alone; wrist-down drops the score button —
+            // chrome recedes in always-on.
+            HStack(spacing: 14) {
+                if snapshot.isSeated && !isLuminanceReduced {
+                    scoreButton
+                }
+                overallScore
+            }
         }
-        .simultaneousGesture(holeSwipeGesture)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
     }
 
     /// Stale and pending both dim the live numbers; wrist-down dims them
@@ -115,48 +139,37 @@ struct RoundGlanceView: View {
         return isLuminanceReduced ? 0.55 : 1
     }
 
-    // MARK: - Hole switcher
+    // MARK: - Hole header
 
-    /// ‹ HOLE 7 · PAR 4 › pill — chevrons switch the hole on the PHONE;
-    /// the label changes optimistically and the reply snapshot settles it.
-    /// Wrist-down the chevrons and pill chrome drop; the label persists.
-    @ViewBuilder
-    private var holeSwitcher: some View {
-        if isLuminanceReduced {
-            Text(holeLabel)
-                .font(.system(size: 13, weight: .bold))
-                .kerning(0.5)
-                .foregroundStyle(.white.opacity(0.55))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        } else {
-            HStack(spacing: 2) {
-                chevron("chevron.left", delta: -1)
-                Text(holeLabel)
-                    .font(.system(size: 13, weight: .bold))
+    /// HOLE 7 over PAR 4, top left, level with the clock. Two short lines
+    /// so it clears the time on every watch size.
+    private var holeHeader: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("HOLE \(displayedHoleNumber)")
+                    .font(.system(size: 15, weight: .bold))
                     .kerning(0.5)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity)
-                chevron("chevron.right", delta: 1)
+                // The target par arrives with the reply snapshot.
+                Text("PAR \(snapshot.par)")
+                    .font(.system(size: 10, weight: .semibold))
+                    .kerning(1)
+                    .foregroundStyle(.secondary)
+                    .opacity(pendingHoleIndex == nil ? 1 : 0)
             }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 3)
-            .background(.white.opacity(0.08))
-            .clipShape(Capsule())
+            .lineLimit(1)
+            .opacity(isLuminanceReduced ? 0.55 : 1)
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
         }
+        .padding(.leading, 22)
     }
 
-    private var holeLabel: String {
-        if let pendingHoleIndex {
-            // The watch has no course data — the target hole NUMBER is
-            // derived from the current one (holes wrap 1–18); the target
-            // par arrives with the reply snapshot.
-            let delta = pendingHoleIndex - snapshot.holeIndex
-            let hole = ((snapshot.hole - 1 + delta) % 18 + 18) % 18 + 1
-            return "HOLE \(hole)"
-        }
-        return "HOLE \(snapshot.hole) · PAR \(snapshot.par)"
+    /// The watch has no course data — a pending hole NUMBER is derived
+    /// from the current one (holes wrap 1–18).
+    private var displayedHoleNumber: Int {
+        guard let pendingHoleIndex else { return snapshot.hole }
+        let delta = pendingHoleIndex - snapshot.holeIndex
+        return ((snapshot.hole - 1 + delta) % 18 + 18) % 18 + 1
     }
 
     private func chevron(_ systemName: String, delta: Int) -> some View {
@@ -169,12 +182,12 @@ struct RoundGlanceView: View {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .contentShape(Circle())
+                .frame(width: 30, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(disabled)
-        .opacity(disabled ? 0.3 : 1)
+        .disabled(disabled || isLuminanceReduced)
+        .opacity(isLuminanceReduced ? 0 : (disabled ? 0.3 : 1))
     }
 
     // MARK: - Hole switching (swipes + chevrons share this path)
@@ -251,7 +264,7 @@ struct RoundGlanceView: View {
                 .kerning(1.2)
                 .foregroundStyle(Color.sticksGold)
         } else {
-            Text("YDS TO CENTER")
+            Text("YARDS TO CENTER")
                 .font(.system(size: 9, weight: .semibold))
                 .kerning(1.2)
                 .foregroundStyle(.secondary)
