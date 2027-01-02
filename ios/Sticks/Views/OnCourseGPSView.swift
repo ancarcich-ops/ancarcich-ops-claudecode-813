@@ -661,6 +661,15 @@ struct OnCourseGPSView: View {
                         .clipShape(.capsule)
                         .accessibilityLabel("Par \(par)")
                 }
+                // Show the pill when we know the hole's stroke index OR the
+                // seated player's strokes (net round). Some courses send no
+                // stroke index at all — strokes then come from the even-spread
+                // allocation the scorecard/rail already use, so the panel
+                // never disagrees with them. It sits beside PAR, not on its
+                // own row under the yardage.
+                if strokeIndex != nil || myStrokes != nil {
+                    handicapRow(strokeIndex: strokeIndex, myStrokes: myStrokes)
+                }
             }
 
             HStack(alignment: .lastTextBaseline, spacing: 26) {
@@ -669,15 +678,6 @@ struct OnCourseGPSView: View {
                 flankDistance(label: "BACK", yards: distances.back, size: 28, emphasized: false)
             }
 
-            // Show the pill when we know the hole's stroke index OR the
-            // seated player's strokes (net round). Some courses send no
-            // stroke index at all — strokes then come from the even-spread
-            // allocation the scorecard/rail already use, so the panel
-            // never disagrees with them.
-            if strokeIndex != nil || myStrokes != nil {
-                handicapRow(strokeIndex: strokeIndex, myStrokes: myStrokes)
-                    .padding(.top, 6)
-            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -698,7 +698,7 @@ struct OnCourseGPSView: View {
         }
     }
 
-    /// "HCP 3 | ● +1 STROKE" pill under the yardage. Each segment renders
+    /// "HCP 3 | ● +1 STROKE" pill beside PAR. Each segment renders
     /// when known: HCP needs the server's stroke index for the hole;
     /// the stroke segment needs a net round with a seat (even-spread
     /// allocation when the course sends no stroke index, matching the
