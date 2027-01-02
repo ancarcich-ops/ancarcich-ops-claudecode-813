@@ -130,7 +130,21 @@ private func toParLabel(_ toPar: Int) -> String {
 private struct CaddieCardView: View {
     let context: ActivityViewContext<RoundActivityAttributes>
 
+    /// The side-by-side card wherever it fits; the stacked card on narrow
+    /// lock screens (iPhone Duo's outer display), where the two columns
+    /// are wider than the card and were clipped on both edges.
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            wideCard
+            compactCard
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 24)
+                .strokeBorder(Color.caddieBorder.opacity(0.9), lineWidth: 1)
+        }
+    }
+
+    private var wideCard: some View {
         HStack(alignment: .center, spacing: 0) {
             leftColumn
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -146,10 +160,61 @@ private struct CaddieCardView: View {
         }
         .padding(.vertical, 16)
         .padding(.horizontal, 18)
-        .overlay {
-            RoundedRectangle(cornerRadius: 24)
-                .strokeBorder(Color.caddieBorder.opacity(0.9), lineWidth: 1)
+    }
+
+    // MARK: Narrow card
+
+    private var compactCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            courseLine
+
+            HStack(alignment: .bottom, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("PAR \(context.state.par)")
+                        .font(WidgetFont.display(13))
+                        .foregroundStyle(Color.caddieSub)
+                    Text("Hole \(context.state.hole)")
+                        .font(WidgetFont.display(26))
+                        .foregroundStyle(Color.caddieInk)
+                }
+                Spacer(minLength: 4)
+                VStack(spacing: 2) {
+                    Text("TO PAR")
+                        .font(WidgetFont.mono(8.5, weight: .regular))
+                        .foregroundStyle(Color.caddieLabel)
+                    toParText
+                        .font(WidgetFont.mono(26))
+                }
+                if let toPin = context.state.toPinYds {
+                    Spacer(minLength: 4)
+                    (Text("\(toPin)")
+                        .font(WidgetFont.mono(38))
+                        .foregroundStyle(Color.caddieInk)
+                     + Text("y")
+                        .font(WidgetFont.mono(18))
+                        .foregroundStyle(Color.caddieLabel))
+                        .opacity(context.isStale ? 0.35 : 1)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+
+            HStack(spacing: 6) {
+                heroLabel
+                Spacer(minLength: 0)
+                if !context.isStale,
+                   context.state.toPinYds != nil,
+                   let front = context.state.frontYds,
+                   let back = context.state.backYds {
+                    frontBackLine(front: front, back: back)
+                }
+            }
+            .minimumScaleFactor(0.7)
+
+            progressStrip
         }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 14)
     }
 
     // MARK: Hero (right column) — yards to pin
@@ -250,6 +315,9 @@ private struct CaddieCardView: View {
                 .foregroundStyle(Color.caddieSub)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                // A long course name truncates; it never decides which
+                // card layout is chosen.
+                .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -270,6 +338,13 @@ private struct CaddieCardView: View {
     /// Conventional golf colors: green under, red over, ink for even.
     /// Spectators (no seat) get a neutral em dash.
     private var toParScore: some View {
+        toParText
+            .font(WidgetFont.mono(34))
+            .monospacedDigit()
+            .lineLimit(1)
+    }
+
+    private var toParText: some View {
         Group {
             if let toPar = context.state.myToPar {
                 Text(toParLabel(toPar))
@@ -280,20 +355,18 @@ private struct CaddieCardView: View {
                 Text("—").foregroundStyle(Color.caddieLabel)
             }
         }
-        .font(WidgetFont.mono(34))
         .monospacedDigit()
-        .lineLimit(1)
     }
 
     /// One segment per hole in round order: green under, red over,
     /// neutral par, ink for the hole in play, faint for unscored.
     private var progressStrip: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 2) {
             ForEach(0 ..< max(context.state.totalHoles, 1), id: \.self) { index in
                 RoundedRectangle(cornerRadius: 3)
                     .fill(segmentColor(index))
                     .frame(height: 5)
-                    .frame(maxWidth: .infinity)
+                    .frame(minWidth: 0, idealWidth: 4, maxWidth: .infinity)
             }
         }
     }
