@@ -695,28 +695,19 @@ struct ScoreEntryView: View {
             .sorted { $0.seq < $1.seq }
     }
 
-    /// The sides as the server resolves them. All players until it
-    /// sends `hammerSides`; with no teams the server scores only
-    /// the first two seats.
+    /// Only players on a side may throw; the server resolves them.
     private var hammerPlayers: [MatchDetailPlayer] {
         let players = viewModel.seatOrderedPlayers
-        if let sides = viewModel.response?.hammerSides {
-            let ids = Set(sides.a + sides.b)
-            let sidePlayers = players.filter { ids.contains($0.id) }
-            return sidePlayers.isEmpty ? players : sidePlayers
-        }
-        return players.count > 2 && players.allSatisfy { $0.team == nil }
-            ? Array(players.prefix(2)) : players
+        guard let sides = viewModel.response?.hammerSides else { return players }
+        let ids = Set(sides.a + sides.b)
+        return players.filter { ids.contains($0.id) }
     }
 
-    /// Shown when the served sides are the fallback pair, not a bet
-    /// anybody set up (or, pre-`hammerSides`, the inferred pair).
+    /// The served sides are the fallback pair, not a bet anybody set
+    /// up — worth saying when others are playing too.
     private var hammerShowNoSidesNote: Bool {
-        guard hammerPlayers.count >= 2, viewModel.seatOrderedPlayers.count > 2 else { return false }
-        if let sides = viewModel.response?.hammerSides {
-            return !sides.fromConfig
-        }
-        return hammerPlayers.count < viewModel.seatOrderedPlayers.count
+        viewModel.response?.hammerSides?.fromConfig == false
+            && viewModel.seatOrderedPlayers.count > 2
     }
 
     private var hammerSelectedThrower: MatchDetailPlayer? {

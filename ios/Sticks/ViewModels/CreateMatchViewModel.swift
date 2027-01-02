@@ -1090,9 +1090,7 @@ final class CreateMatchViewModel {
     func blocker(for kind: String) -> String? {
         if let schema = sideGameSchema(for: kind), schema.requires18 != nil || schema.requires4Players != nil || schema.requiresPlayers != nil {
             if schema.requires18 == true, holes != 18 { return "18 holes only" }
-            // Nines is three-handed; the server does not send its
-            // count yet, so it is bundled until requiresPlayers lands.
-            if let count = schema.requiresPlayers ?? (kind == "NINES" ? 3 : nil), seats.count != count {
+            if let count = schema.requiresPlayers, seats.count != count {
                 return "Needs exactly \(count) players"
             }
             if schema.requires4Players == true, seats.count != 4 { return "Needs 4 players" }

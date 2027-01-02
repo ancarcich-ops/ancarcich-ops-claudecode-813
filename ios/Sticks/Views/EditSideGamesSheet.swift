@@ -176,15 +176,7 @@ struct EditSideGamesSheet: View {
                 UISelectionFeedbackGenerator().selectionChanged()
             }
         )
-        // Nines is three-handed; the server still marks it eligible
-        // for other counts and sends no requiresPlayers yet.
-        let required = game.requiresPlayers ?? (game.kind == "NINES" ? 3 : nil)
-        let countBlocker = required.flatMap { count in
-            detail.players.count == count ? nil : "Needs exactly \(count) players"
-        }
-        // A game already on stays switchable, so it can be turned off.
-        let disabled = !editable || game.locked
-            || ((!game.eligible || countBlocker != nil) && !(onState[game.kind] ?? game.on))
+        let disabled = !editable || game.locked || !game.eligible
 
         return VStack(alignment: .leading, spacing: 0) {
             Toggle(isOn: isOn) {
@@ -205,7 +197,7 @@ struct EditSideGamesSheet: View {
                         .foregroundStyle(Color.sticksMuted)
                         .opacity(disabled ? 0.7 : 1)
 
-                    if let reason = countBlocker ?? (game.eligible ? nil : game.ineligibleReason) {
+                    if !game.eligible, let reason = game.ineligibleReason {
                         Text(reason)
                             .font(SticksFont.sans(11.5))
                             .foregroundStyle(Color.sticksError)
