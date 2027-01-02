@@ -6,6 +6,9 @@
 //  session the GPS screen does (background location, Live Activity,
 //  watch snapshot) without opening the map, then brings the watch app
 //  forward. Only shown to a seated player with SticksWatch installed.
+//  Once a round is live the button goes away — the watch already has
+//  the snapshot (application context syncs even with the watch app
+//  closed) — leaving just the GPS note and Stop link.
 //
 
 import SwiftUI
@@ -22,7 +25,9 @@ struct WatchStartControl: View {
     var body: some View {
         if detail.myMatchPlayerId != nil, WatchAppLaunchService.shared.isWatchAvailable {
             VStack(spacing: 8) {
-                startButton
+                if !isLive {
+                    startButton
+                }
                 caption
             }
         }
@@ -33,7 +38,7 @@ struct WatchStartControl: View {
             HStack(spacing: 8) {
                 Image(systemName: "applewatch")
                     .font(.system(size: 16, weight: .semibold))
-                Text(isLive ? "Open on Apple Watch" : "Start on Apple Watch")
+                Text("Start on Apple Watch")
                     .font(SticksFont.sans(16, weight: .semibold))
             }
             .foregroundStyle(Color.sticksGreen)
