@@ -62,7 +62,7 @@ struct RoundGlanceView: View {
     /// off the bottom; scrolling is only a fallback for very large text.
     private func content(isStale: Bool) -> some View {
         GeometryReader { proxy in
-            let headerHeight = max(proxy.safeAreaInsets.top, 30)
+            let headerHeight = max(proxy.safeAreaInsets.top, 36)
             ViewThatFits(in: .vertical) {
                 readout(isStale: isStale, headerHeight: headerHeight)
                 ScrollView {
@@ -147,11 +147,11 @@ struct RoundGlanceView: View {
         HStack {
             VStack(alignment: .leading, spacing: 0) {
                 Text("HOLE \(displayedHoleNumber)")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 17, weight: .bold))
                     .kerning(0.5)
                 // The target par arrives with the reply snapshot.
                 Text("PAR \(snapshot.par)")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .kerning(1)
                     .foregroundStyle(.secondary)
                     .opacity(pendingHoleIndex == nil ? 1 : 0)
