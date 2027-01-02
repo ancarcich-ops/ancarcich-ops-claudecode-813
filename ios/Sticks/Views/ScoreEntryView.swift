@@ -678,7 +678,7 @@ struct ScoreEntryView: View {
         if canShowHammer {
             height += hammer.settled || hammer.pending ? 96 : (hammerThrowerId == nil ? 158 : 222)
             if !hammerHoleThrows.isEmpty { height += 34 }
-            if hammerIsTwoPlayerOnly { height += 34 }
+            if hammerShowNoSidesNote { height += 34 }
         }
         return height
     }
@@ -695,16 +695,28 @@ struct ScoreEntryView: View {
             .sorted { $0.seq < $1.seq }
     }
 
-    /// With no teams the server only scores the first two seats'
-    /// throws: it accepts anyone else's but the worth never moves.
-    private var hammerIsTwoPlayerOnly: Bool {
-        let players = viewModel.seatOrderedPlayers
-        return players.count > 2 && players.allSatisfy { $0.team == nil }
-    }
-
+    /// The sides as the server resolves them. All players until it
+    /// sends `hammerSides`; with no teams the server scores only
+    /// the first two seats.
     private var hammerPlayers: [MatchDetailPlayer] {
         let players = viewModel.seatOrderedPlayers
-        return hammerIsTwoPlayerOnly ? Array(players.prefix(2)) : players
+        if let sides = viewModel.response?.hammerSides {
+            let ids = Set(sides.a + sides.b)
+            let sidePlayers = players.filter { ids.contains($0.id) }
+            return sidePlayers.isEmpty ? players : sidePlayers
+        }
+        return players.count > 2 && players.allSatisfy { $0.team == nil }
+            ? Array(players.prefix(2)) : players
+    }
+
+    /// Shown when the served sides are the fallback pair, not a bet
+    /// anybody set up (or, pre-`hammerSides`, the inferred pair).
+    private var hammerShowNoSidesNote: Bool {
+        guard hammerPlayers.count >= 2, viewModel.seatOrderedPlayers.count > 2 else { return false }
+        if let sides = viewModel.response?.hammerSides {
+            return !sides.fromConfig
+        }
+        return hammerPlayers.count < viewModel.seatOrderedPlayers.count
     }
 
     private var hammerSelectedThrower: MatchDetailPlayer? {
@@ -783,8 +795,8 @@ struct ScoreEntryView: View {
                 }
             }
 
-            if hammerIsTwoPlayerOnly, hammerPlayers.count == 2, !hammer.settled {
-                Text("This round has no teams, so Hammer is between \(hammerFirstName(hammerPlayers[0])) and \(hammerFirstName(hammerPlayers[1])).")
+            if hammerShowNoSidesNote, hammerPlayers.count == 2, !hammer.settled {
+                Text("No sides are set on this round — Hammer is between \(hammerFirstName(hammerPlayers[0])) and \(hammerFirstName(hammerPlayers[1])).")
                     .font(SticksFont.sans(12))
                     .foregroundStyle(Color.sticksMuted)
                     .fixedSize(horizontal: false, vertical: true)

@@ -19,6 +19,14 @@ nonisolated struct HammerThrow: Decodable, Hashable {
     let response: String?
 }
 
+/// The two sides, as matchPlayerIds. `fromConfig` false means
+/// nobody set sides and these are the first two seats.
+nonisolated struct HammerSides: Decodable, Hashable {
+    let a: [String]
+    let b: [String]
+    let fromConfig: Bool
+}
+
 /// One hammered hole. Holes nobody hammered are absent.
 nonisolated struct HammerHole: Decodable, Hashable {
     let hole: Int

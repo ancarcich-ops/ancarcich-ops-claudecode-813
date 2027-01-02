@@ -568,9 +568,11 @@ nonisolated struct MatchDetailResponse: Decodable {
     /// Hammer throws and per-hole state — empty when none.
     let hammerThrows: [HammerThrow]
     let hammerHoles: [HammerHole]
+    /// Hammer sides — nil on servers that do not send them yet.
+    let hammerSides: HammerSides?
 
     private enum CodingKeys: String, CodingKey {
-        case hammerThrows, hammerHoles
+        case hammerThrows, hammerHoles, hammerSides
         case match, holeGeo, hazards, wind, odds, sideGames, sideGameEvents, sideGameConfigs
         case sideGameSeries
     }
@@ -599,5 +601,6 @@ nonisolated struct MatchDetailResponse: Decodable {
         sideGameSeries = try? container.decode(SideGameSeries.self, forKey: .sideGameSeries)
         hammerThrows = (try? container.decode([HammerThrow].self, forKey: .hammerThrows)) ?? []
         hammerHoles = (try? container.decode([HammerHole].self, forKey: .hammerHoles)) ?? []
+        hammerSides = try? container.decode(HammerSides.self, forKey: .hammerSides)
     }
 }

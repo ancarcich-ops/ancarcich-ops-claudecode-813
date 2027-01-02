@@ -1088,7 +1088,7 @@ final class CreateMatchViewModel {
     /// (requires18 / requires4Players); the bundled rules cover a
     /// round-options fetch that never landed.
     func blocker(for kind: String) -> String? {
-        if let schema = sideGameSchema(for: kind), schema.requires18 != nil || schema.requires4Players != nil {
+        if let schema = sideGameSchema(for: kind), schema.requires18 != nil || schema.requires4Players != nil || schema.requiresPlayers != nil {
             if schema.requires18 == true, holes != 18 { return "18 holes only" }
             // Nines is three-handed; the server does not send its
             // count yet, so it is bundled until requiresPlayers lands.
