@@ -97,11 +97,14 @@ final class RoundSessionService {
 
     // MARK: - Round lifecycle
 
-    /// Starts (or re-attaches to) the round session for an IN_PROGRESS
-    /// match. Opening a different match's GPS screen ends the previous
-    /// round first — exactly one round at a time.
+    /// Starts (or re-attaches to) the round session for a match being
+    /// played — IN_PROGRESS, or still UPCOMING because no score has been
+    /// entered yet (the server flips UPCOMING → IN_PROGRESS on the first
+    /// score, so gating on IN_PROGRESS kept the watch and Live Activity
+    /// dark through hole 1). Opening this match's GPS screen ends the
+    /// previous round first — exactly one round at a time.
     func beginRound(viewModel: MatchDetailViewModel, holeIndex: Int, session: SessionStore) {
-        guard let detail = viewModel.detail, detail.status == .inProgress else { return }
+        guard let detail = viewModel.detail, detail.status != .completed else { return }
         if activeMatchId == detail.id {
             self.viewModel = viewModel
             self.session = session
@@ -208,8 +211,8 @@ final class RoundSessionService {
             endRound()
             return
         }
-        guard detail.status == .inProgress else { return }
-
+        // UPCOMING publishes too: a scoreless round is live on the
+        // watch/Live Activity from the moment its GPS screen opens.
         // Slice 7.2: runs on every NEW fix — including background fixes —
         // and may advance holeIndex before the pushes below, so the lock
         // screen and watch flip to the next hole in the same pass.
@@ -281,7 +284,7 @@ final class RoundSessionService {
         guard isActive,
               let detail = viewModel?.detail,
               detail.id == activeMatchId,
-              detail.status == .inProgress,
+              detail.status != .completed,
               detail.holes > 0 else { return nil }
         return detail
     }
